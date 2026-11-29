@@ -2,6 +2,17 @@
 
 **Live site: [ttbuyrates.rakshithnettar.com](https://ttbuyrates.rakshithnettar.com)**
 
+> **You do not need to run this project to get the rates.**
+>
+> - See today's rates and the full history on the **[live site](https://ttbuyrates.rakshithnettar.com)**.
+> - Follow the best rate each day with the **[Atom feed](https://ttbuyrates.rakshithnettar.com/feed.xml)** ([how to subscribe](https://ttbuyrates.rakshithnettar.com/feed)).
+>
+> The code is here so you can read how the rates are collected, check the
+> parsers, and send fixes. The rate history is not in this repo: a clone
+> starts with no data. Please do not run your own copy of the daily scraper.
+> More scrapers hitting the same bank pages make it more likely that the
+> banks block all of them, this one too.
+
 ![TT Buy rate by Indian banks](site/public/og-image.png)
 
 ## Why this exists
@@ -114,7 +125,8 @@ The scraper runs automatically every day at 11 AM IST (with a 16:00 IST retry). 
   `rbiReference`. Both are run daily in `scrape.yml` immediately after the
   bank scrapes. The site loads `benchmarks.json` at startup and inserts a
   `category: "benchmark"` series into the chart.
-- `data/` — per-bank CSV outputs, a combined `forex_TTBuy.csv`, the
+- `data/` — **not in this repo.** It is a local clone of the private
+  `ttbuy-dashboard-data` repo, which holds the history. It contains per-bank CSV outputs, a combined `forex_TTBuy.csv`, the
   `rates.json` the site consumes (nested by currency, then bank),
   `fees.json` (inward remittance fee info, nested by bank),
   `benchmarks.json` (mid-market and FBIL reference rates by currency), and
@@ -124,14 +136,21 @@ The scraper runs automatically every day at 11 AM IST (with a 16:00 IST retry). 
   retry — harmless no-op for banks that already got today's rate, since
   `add_live_row` dedups per date) that re-scrapes live bank rates, fetches
   benchmark rates (`scraper/benchmarks.py`), regenerates `rates.json` and
-  `benchmarks.json`, and commits the update (Cloudflare Workers auto-deploys
-  on push).
+  `benchmarks.json`, commits the update to the private data repo, and calls
+  a Cloudflare Workers Builds deploy hook. The Cloudflare build runs
+  `site/scripts/fetch-data.mjs`, which downloads the data files from the
+  data repo into `site/public/data/` (secrets: `DATA_REPO_TOKEN` and
+  `CF_DEPLOY_HOOK` in GitHub, `DATA_REPO_TOKEN` in the Cloudflare build
+  variables).
 - `.github/workflows/scrape-fees.yml` — monthly cron (1st of the month) that
   re-scrapes fee schedules. Separate from the daily rate cron since fee
   schedules barely ever change, unlike rates.
 - `site/public/_headers` — Cloudflare Workers static-asset cache headers.
 
 ## Running the scraper
+
+The scraper writes to `data/`. For the owner, `data/` is a clone of the
+private data repo. In any other clone it starts empty, with no history.
 
 One-time setup:
 
@@ -209,6 +228,17 @@ cd site
 npm install
 npm run dev
 ```
+
+`npm run dev` and `npm run build` first run `scripts/fetch-data.mjs`. If
+`site/public/data/` has no data files, it downloads the ones the live site
+serves, so you can work on the site without the data repo.
+
+## Name and logo
+
+The Apache 2.0 license covers the code. It gives no rights to the
+"TTBuy Rates" name, the logo, or the `ttbuyrates.rakshithnettar.com` domain
+(see section 6 of the license). If you fork this project, use a different
+name and logo, and do not present your copy as this site.
 
 ## Banks
 

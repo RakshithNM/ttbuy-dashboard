@@ -15,9 +15,17 @@ jobs:
   scrape-fees:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@v7
+
+      # Fee data lives in the private data repo, checked out as data/.
+      - name: Check out data repo
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/ttbuy-dashboard-data
+          token: ${{ secrets.DATA_REPO_TOKEN }}
+          path: data
 
       - uses: actions/setup-python@v7
         with:
@@ -32,15 +40,16 @@ jobs:
       - name: Scrape fee schedules
         run: python3 -m scraper.fees_main
 
-      - name: Sync fees.json into site
-        run: cp data/fees.json site/public/data/fees.json
-
       - name: Commit updated fee data
+        working-directory: data
         run: |
           git config user.name "ttbuy-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add data/fees.json site/public/data/fees.json
+          git add fees.json
           git diff --cached --quiet || git commit -m "Update inward remittance fee schedules $(date -u +%F)"
           # Pick up any commit pushed while this run was scraping.
-          git pull --rebase origin "$GITHUB_REF_NAME"
-          git push
+          git pull --rebase origin main
+          git push origin HEAD:main
+
+      - name: Deploy site
+        run: curl -fsS -X POST "${{ secrets.CF_DEPLOY_HOOK }}"

@@ -16,11 +16,20 @@ jobs:
   scrape:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
     env:
       BANKS: axis,iob,bob,canara,icici,sbi,hdfc,kotak,idbi,bandhan,hsbc,jkbank,kvb,citibank,ujjivan,dcb,idfcfirst,dbs,pnb,rbl,unionbank,skydo,remitly
     steps:
       - uses: actions/checkout@v7
+
+      # The rate history lives in a private repo, checked out as data/.
+      # DATA_REPO_TOKEN: fine-grained token, Contents read/write on that repo.
+      - name: Check out data repo
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/ttbuy-dashboard-data
+          token: ${{ secrets.DATA_REPO_TOKEN }}
+          path: data
 
       - uses: actions/setup-python@v7
         with:
@@ -44,21 +53,21 @@ jobs:
       - name: Export rates.json
         run: python3 -m scraper.export_json
 
-      - name: Sync data into site
-        run: |
-          cp data/rates.json site/public/data/rates.json
-          cp data/benchmarks.json site/public/data/benchmarks.json || true
-          cp data/status.json site/public/data/status.json
-
       - name: Commit updated data
+        working-directory: data
         run: |
           git config user.name "ttbuy-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add data site/public/data/rates.json site/public/data/benchmarks.json site/public/data/status.json
+          git add -- '*.csv' '*.json'
           git diff --cached --quiet || git commit -m "Update TT Buy rates $(date -u +%F)"
           # Pick up any commit pushed while this run was scraping.
-          git pull --rebase origin "$GITHUB_REF_NAME"
-          git push
+          git pull --rebase origin main
+          git push origin HEAD:main
+
+      # The Cloudflare build pulls the data repo (site/scripts/fetch-data.mjs).
+      # CF_DEPLOY_HOOK: the Workers Builds deploy hook URL for main.
+      - name: Deploy site
+        run: curl -fsS -X POST "${{ secrets.CF_DEPLOY_HOOK }}"
 
       # Last on purpose: fresh data is already committed and deployed. A
       # failure here only marks the run red so GitHub notifies the owner.

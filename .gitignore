@@ -4,3 +4,9 @@ __pycache__/
 
 site/node_modules/
 site/dist/
+
+# Scraped data lives in the private data repo, not here. Locally, data/ is a
+# clone of that repo. site/scripts/fetch-data.mjs fills site/public/data/.
+/data/
+site/public/data/*
+!site/public/data/holidays.json

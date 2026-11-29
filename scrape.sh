@@ -3,6 +3,12 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
+# data/ is a clone of the private data repo. Without it the scraper starts a
+# new, empty history. To see the real data, use the site or its feed.
+if [ ! -d data/.git ]; then
+  echo "note: data/ is not a clone of the data repo; starting with no history." >&2
+fi
+
 BANKS="${BANKS:-axis,iob,bob,canara,icici,sbi,hdfc,kotak,idbi,bandhan,hsbc,jkbank,kvb,citibank,ujjivan,dcb,idfcfirst,dbs,pnb,rbl,unionbank,skydo,remitly}"
 
 BANKS="$BANKS" \

@@ -4,6 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "fetch-data": "node scripts/fetch-data.mjs",
+    "predev": "node scripts/fetch-data.mjs",
+    "prebuild": "node scripts/fetch-data.mjs",
     "dev": "vite",
     "build": "vue-tsc -b && vite-ssg build",
     "preview": "vite preview"
