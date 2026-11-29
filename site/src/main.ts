@@ -21,7 +21,10 @@ const routes: RouteRecordRaw[] = [
   { path: '/:pathMatch(.*)*', component: NotFoundPage },
 ]
 
+// hydration: true makes the client adopt the prerendered DOM (createSSRApp)
+// instead of vite-ssg's default createApp, which empties #app and renders
+// every node again from scratch: slower startup and a needless repaint.
 export const createApp = ViteSSG(Root, { routes }, ({ app, isClient }) => {
   app.directive('reveal', vReveal)
   if (isClient) initSmoothScroll()
-})
+}, { hydration: true })

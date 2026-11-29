@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { cutoffIso } from "../clock";
 import { track } from "../analytics";
 import { computed, ref } from "vue";
 import type { BankSeries, FeesByBank } from "../types";
@@ -38,7 +39,7 @@ const bankSeries = computed(() => props.series.filter(s => s.category === "bank"
 const chartData = computed(() => {
   const opt = RANGES.find(o => o.key === range.value);
   const cutoffStr = opt?.days != null
-    ? (() => { const d = new Date(); d.setDate(d.getDate() - opt.days!); return d.toISOString().slice(0, 10); })()
+    ? cutoffIso(opt.days!)
     : null;
 
   const bs = bankSeries.value;

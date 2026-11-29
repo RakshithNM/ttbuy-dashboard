@@ -1,20 +1,28 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
+import { cutoffIso, now, startClock } from "./clock";
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import BestRateTable from "./components/BestRateTable.vue";
 import MyBankPanel from "./components/MyBankPanel.vue";
 import MoneyFlow from "./components/MoneyFlow.vue";
-const LineChart = defineAsyncComponent(() => import("./components/LineChart.vue"));
-const CalendarHeatmap = defineAsyncComponent(() => import("./components/CalendarHeatmap.vue"));
-const CurrencyOptimizer = defineAsyncComponent(() => import("./components/CurrencyOptimizer.vue"));
-const BankHeadToHead = defineAsyncComponent(() => import("./components/BankHeadToHead.vue"));
-const WhatIfMachine = defineAsyncComponent(() => import("./components/WhatIfMachine.vue"));
-const OpportunityCostChart = defineAsyncComponent(() => import("./components/OpportunityCostChart.vue"));
-const CumulativeSavingsCalc = defineAsyncComponent(() => import("./components/CumulativeSavingsCalc.vue"));
-const RatePercentileTable = defineAsyncComponent(() => import("./components/RatePercentileTable.vue"));
-const AllTimeLeaderboard = defineAsyncComponent(() => import("./components/AllTimeLeaderboard.vue"));
-const RankBumpChart = defineAsyncComponent(() => import("./components/RankBumpChart.vue"));
-const MarkupTrendChart = defineAsyncComponent(() => import("./components/MarkupTrendChart.vue"));
-const DayOfWeekChart = defineAsyncComponent(() => import("./components/DayOfWeekChart.vue"));
+// Below-the-fold panels. Each loader is kept so onMounted can wait until all
+// of them have loaded (and so hydrated) before it changes any state.
+const asyncLoaders: (() => Promise<unknown>)[] = [];
+const lazyPanel = <T,>(loader: () => Promise<T>) => {
+  asyncLoaders.push(loader);
+  return defineAsyncComponent(loader as Parameters<typeof defineAsyncComponent>[0]);
+};
+const LineChart = lazyPanel(() => import("./components/LineChart.vue"));
+const CalendarHeatmap = lazyPanel(() => import("./components/CalendarHeatmap.vue"));
+const CurrencyOptimizer = lazyPanel(() => import("./components/CurrencyOptimizer.vue"));
+const BankHeadToHead = lazyPanel(() => import("./components/BankHeadToHead.vue"));
+const WhatIfMachine = lazyPanel(() => import("./components/WhatIfMachine.vue"));
+const OpportunityCostChart = lazyPanel(() => import("./components/OpportunityCostChart.vue"));
+const CumulativeSavingsCalc = lazyPanel(() => import("./components/CumulativeSavingsCalc.vue"));
+const RatePercentileTable = lazyPanel(() => import("./components/RatePercentileTable.vue"));
+const AllTimeLeaderboard = lazyPanel(() => import("./components/AllTimeLeaderboard.vue"));
+const RankBumpChart = lazyPanel(() => import("./components/RankBumpChart.vue"));
+const MarkupTrendChart = lazyPanel(() => import("./components/MarkupTrendChart.vue"));
+const DayOfWeekChart = lazyPanel(() => import("./components/DayOfWeekChart.vue"));
 import { brandColor, isPlatform, isBenchmark, shortName, sortByBankOrder, DISCONTINUED_BANKS } from "./bankPalette";
 import { CREDIT_TIMES } from "./creditTime";
 import { currencySymbol, onCurrencyRadioKeydown, sortByCurrencyOrder } from "./currencies";
@@ -85,9 +93,13 @@ function applyThemePref(pref: ThemePref) {
 }
 
 const osDarkQuery = typeof window !== "undefined" ? window.matchMedia("(prefers-color-scheme: dark)") : null;
-const osDark = ref(osDarkQuery?.matches ?? false);
-const themePref = ref<ThemePref>(loadThemePref());
+// Start from the prerender's values (see restoreClientState below).
+const osDark = ref(false);
+const themePref = ref<ThemePref>("system");
 const isDark = computed(() => (themePref.value === "system" ? osDark.value : themePref.value === "dark"));
+// False until restoreClientState() has applied the stored theme, so the
+// toggle icon switches to it without playing the swap animation on load.
+const themeRestored = ref(false);
 
 const onOsThemeChange = (e: MediaQueryListEvent) => { osDark.value = e.matches; };
 onMounted(() => osDarkQuery?.addEventListener("change", onOsThemeChange));
@@ -109,7 +121,8 @@ function setThemeColor(dark: boolean) {
       ?.setAttribute("content", dark ? "#0d0d0d" : "#f9f9f7");
   }
 }
-watch(isDark, setThemeColor, { immediate: true });
+// Not immediate: the real theme is known only after restoreClientState().
+watch(isDark, setThemeColor);
 
 // Wraps a state change in a View Transition when the browser supports it
 // (Firefox doesn't yet) — falls back to applying the change directly.
@@ -180,23 +193,32 @@ function loadQueryView(): StoredView {
   return view;
 }
 
-const storedView = loadStoredView();
-const queryView = loadQueryView();
+// The view the prerender shows. The client hydrates that HTML, so it must
+// render these same values first; restoreClientState() then applies the
+// shared link's or the visitor's saved view.
+const range = ref<RangeKey>("7d");
+const showTable = ref(true);
+const currency = ref<string>("USD");
+const amount = ref<number>(1000);
+const deduction = ref<number>(0);
 
-const range = ref<RangeKey>(
-  queryView.range ??
-    (storedView.range && RANGE_OPTIONS.some((o) => o.key === storedView.range) ? storedView.range : "7d")
-);
-const showTable = ref(
-  queryView.showTable ?? (typeof storedView.showTable === "boolean" ? storedView.showTable : true)
-);
-const currency = ref<string>(queryView.currency ?? storedView.currency ?? "USD");
-const amount = ref<number>(queryView.amount ?? storedView.amount ?? 1000);
-// A link that carries an amount but no deduct= means "no deduction", not the
-// visitor's own saved one.
-const deduction = ref<number>(
-  queryView.deduction ?? (queryView.amount !== undefined ? 0 : storedView.deduction ?? 0)
-);
+// The view for this visitor: a shared link's query string, else their saved
+// view, else the defaults above.
+function clientView(): Required<StoredView> {
+  const storedView = loadStoredView();
+  const queryView = loadQueryView();
+  return {
+    range:
+      queryView.range ??
+      (storedView.range && RANGE_OPTIONS.some((o) => o.key === storedView.range) ? storedView.range : range.value),
+    showTable: queryView.showTable ?? (typeof storedView.showTable === "boolean" ? storedView.showTable : showTable.value),
+    currency: queryView.currency ?? storedView.currency ?? currency.value,
+    amount: queryView.amount ?? storedView.amount ?? amount.value,
+    // A link that carries an amount but no deduct= means "no deduction", not
+    // the visitor's own saved one.
+    deduction: queryView.deduction ?? (queryView.amount !== undefined ? 0 : storedView.deduction ?? deduction.value),
+  };
+}
 // What reaches an Indian bank after sending/intermediary bank fees.
 const bankAmount = computed(() => Math.max(0, amount.value - (Number(deduction.value) || 0)));
 
@@ -219,7 +241,10 @@ function toggleTableView() {
 const rankRange = ref<"30d" | "90d">("30d");
 
 const MY_BANK_KEY = "ttbuy-dashboard:mybank";
-const myBank = ref<string>((() => { try { return localStorage.getItem(MY_BANK_KEY) ?? ""; } catch { return ""; } })());
+const myBank = ref<string>(""); // restored after hydration, like the view
+function loadMyBank(): string {
+  try { return localStorage.getItem(MY_BANK_KEY) ?? ""; } catch { return ""; }
+}
 watch(myBank, (b) => { try { if (b) localStorage.setItem(MY_BANK_KEY, b); else localStorage.removeItem(MY_BANK_KEY); } catch {} });
 
 watch(currency, (c) => {
@@ -249,7 +274,12 @@ if (props.bank) {
   });
 }
 
-watch([range, showTable, currency, amount, deduction], ([r, t, c, a, d]) => {
+// Saves the view and mirrors it in the address bar. Not an immediate watch:
+// during setup the refs still hold the prerender's defaults, and saving those
+// would overwrite the visitor's view before restoreClientState() reads it.
+// restoreClientState() calls this once after it has applied the real view.
+function persistView() {
+  const [r, t, c, a, d] = [range.value, showTable.value, currency.value, amount.value, deduction.value];
   try {
     localStorage.setItem(VIEW_STORAGE_KEY, JSON.stringify({ range: r, showTable: t, currency: c, amount: a, deduction: d }));
   } catch {
@@ -267,7 +297,8 @@ watch([range, showTable, currency, amount, deduction], ([r, t, c, a, d]) => {
     if (Number(d) > 0) params.set("deduct", String(d));
     history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
   }
-}, { immediate: true });
+}
+watch([range, showTable, currency, amount, deduction], persistView);
 
 const copied = ref(false);
 let copiedTimer: ReturnType<typeof setTimeout> | null = null;
@@ -305,11 +336,39 @@ async function copyShareLink() {
 
 onBeforeUnmount(() => { if (copiedTimer) clearTimeout(copiedTimer); });
 
-onMounted(async () => {
+// Applies everything that depends on this visitor or this moment: the real
+// date, the theme, the shared or saved view, and the saved bank. It runs
+// after hydration, and only once every async panel has loaded: a panel that
+// receives new props before it has hydrated would skip hydration.
+async function restoreClientState() {
+  await Promise.all(asyncLoaders.map((load) => load()));
+  // Let Vue's own load callbacks (which hydrate the panels) run first.
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  startClock();
+  osDark.value = osDarkQuery?.matches ?? false;
+  themePref.value = loadThemePref();
+  myBank.value = loadMyBank();
+
+  const view = clientView();
+  range.value = view.range;
+  showTable.value = view.showTable;
+  currency.value = view.currency;
+  amount.value = view.amount;
+  deduction.value = view.deduction;
+
   // Ensure the currency value is valid on load (in case of cached invalid currency)
   if (!(currency.value in rawRates.value)) {
     currency.value = sortByCurrencyOrder(Object.keys(rawRates.value))[0] ?? "USD";
   }
+  setThemeColor(isDark.value);
+  persistView();
+  await nextTick();
+  themeRestored.value = true;
+}
+
+onMounted(() => {
+  void restoreClientState();
 
   // FAQ accordion: only one item open at a time
   if (typeof window !== "undefined") {
@@ -418,9 +477,7 @@ const filteredSeries = computed<BankSeries[]>(() => {
   const opt = RANGE_OPTIONS.find((o) => o.key === range.value);
   if (!opt || opt.days === null) return searchedSeries.value;
 
-  const cutoff = new Date();
-  cutoff.setDate(cutoff.getDate() - opt.days);
-  const cutoffStr = cutoff.toISOString().slice(0, 10);
+  const cutoffStr = cutoffIso(opt.days);
 
   return searchedSeries.value.map((s) => ({
     ...s,
@@ -453,9 +510,7 @@ const compareSelected = computed(() => (compare.value.kind === "on" ? compare.va
 const dateFilteredSeries = computed<BankSeries[]>(() => {
   const opt = RANGE_OPTIONS.find(o => o.key === range.value);
   if (!opt || opt.days === null) return allSeries.value;
-  const cutoff = new Date();
-  cutoff.setDate(cutoff.getDate() - opt.days);
-  const cutoffStr = cutoff.toISOString().slice(0, 10);
+  const cutoffStr = cutoffIso(opt.days);
   return allSeries.value.map(s => ({
     ...s,
     points: s.points.filter(p => p.date >= cutoffStr),
@@ -687,7 +742,7 @@ const holidayMap = Object.fromEntries(
 
 const stalenessReason = computed(() => {
   if (!lastUpdated.value) return null;
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  const today = new Date(now.value).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
   // Always surface holidays — even if some banks updated, coverage may be partial
   if (holidayMap[today]) {
@@ -997,7 +1052,7 @@ interface ConsistencyResult { bank: string; count: number; total: number; since:
 const consistencyBadge = computed<ConsistencyResult | null>(() => {
   const opt = RANGE_OPTIONS.find(o => o.key === range.value);
   const cutoffStr = opt?.days != null
-    ? (() => { const d = new Date(); d.setDate(d.getDate() - opt.days!); return d.toISOString().slice(0, 10); })()
+    ? cutoffIso(opt.days!)
     : null;
 
   // Collect all entries per date across all banks (ignoring search filter).
@@ -1333,7 +1388,7 @@ const stableBank = computed<StableBankResult | null>(() => {
         :aria-label="isDark ? 'Switch to light mode' : 'Switch to dark mode'"
         @click="toggleTheme"
       >
-        <Transition name="icon-swap" mode="out-in">
+        <Transition :name="themeRestored ? 'icon-swap' : 'icon-instant'" mode="out-in">
           <svg v-if="isDark" key="sun" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
             <circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.4"/>
             <g stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
@@ -1784,7 +1839,10 @@ const stableBank = computed<StableBankResult | null>(() => {
     .hero-card { padding: 14px 16px 16px; }
     .hero-bank { font-size: 19px; }
     .hero-figure-value { font-size: 24px; }
-    .hero-figures { gap: 12px 20px; }
+    /* Always on their own row: with one figure or two, the card keeps the
+       same height, so applying the visitor's view after load does not shift
+       the page. */
+    .hero-figures { gap: 12px 20px; flex-basis: 100%; }
   }
 
   .updated {

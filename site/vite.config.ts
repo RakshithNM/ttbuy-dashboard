@@ -2,6 +2,7 @@ import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { Features } from 'lightningcss'
 import { readFileSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type {} from 'vite-ssg/node'
 import { BANK_PAGES, SITE_URL, bankPagePath } from './src/bankPages.ts'
@@ -54,15 +55,58 @@ const devFeed: Plugin = {
   },
 }
 
+// Replaces the bundled stylesheet <link> with an inline <style>. The page is
+// prerendered, so its first paint needs only the HTML and the CSS; a linked
+// stylesheet costs a second round trip that starts only after the HTML head
+// has arrived (about 0.5s on a slow mobile connection). Inline, the whole
+// first paint comes from one response. The CSS is about 16KB gzipped.
+let outDir = `${root}dist`
+const captureOutDir: Plugin = {
+  name: 'capture-out-dir',
+  // vite-ssg runs a client build and then an SSR build; the stylesheet is in
+  // the client build's output folder.
+  configResolved(config) {
+    if (!config.build.ssr) outDir = resolve(config.root, config.build.outDir)
+  },
+}
+
+function inlineStylesheet(html: string): string {
+  return html.replace(
+    /<link rel="stylesheet"[^>]*href="(\/assets\/[^"]+\.css)"[^>]*>/,
+    (_tag, href: string) => `<style>${readFileSync(`${outDir}${href}`, 'utf8')}</style>`,
+  )
+}
+
+// Runs the app's entry module only after the browser has painted the
+// prerendered page once. A modulepreload keeps the download as early as
+// before; only execution waits (about one frame). Without this, on a fast
+// connection the app hydrates before the first paint, and Lighthouse's
+// simulated throttling then counts every script and the data file as
+// needed for First Contentful Paint.
+function deferEntryUntilPainted(html: string): string {
+  return html.replace(
+    /<script type="module" crossorigin(?:="")? src="(\/assets\/[^"]+\.js)"><\/script>/,
+    (_tag, src: string) =>
+      `<link rel="modulepreload" crossorigin href="${src}">` +
+      `<script type="module">requestAnimationFrame(()=>setTimeout(()=>import(${JSON.stringify(src)})))</script>`,
+  )
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [vue(), devFeed],
+  plugins: [vue(), devFeed, captureOutDir],
+  // The prerender and the client's hydration both start from this time, so
+  // date-relative views (last 7 days, today's status) match. See src/clock.ts.
+  define: {
+    'import.meta.env.VITE_BUILD_TIME': JSON.stringify(String(Date.now())),
+  },
   ssgOptions: {
     // index.html carries the FAQPage JSON-LD for the dashboard's FAQ. The
     // about and feed pages have no FAQ, and Google treats structured data for content
     // that isn't on the page as a guideline violation, so drop it there.
     // The 404 page also drops index.html's canonical, which points at "/".
     onPageRendered: (route, html) => {
+      html = deferEntryUntilPainted(inlineStylesheet(html))
       if (route !== '/about' && route !== '/feed' && route !== '/404') return html
       html = html.replace(/<script type="application\/ld\+json">\s*\{\s*"@context": "https:\/\/schema\.org",\s*"@type": "FAQPage"[\s\S]*?<\/script>\s*/, '')
       if (route === '/404') html = html.replace(/<link rel="canonical"[^>]*>\s*/, '')

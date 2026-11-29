@@ -1,15 +1,37 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <link rel="preconnect" href="https://www.googletagmanager.com">
-    <link rel="preconnect" href="https://www.google-analytics.com">
-    <!-- Google tag (gtag.js) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-30V6C5NXB6"></script>
+    <!--
+      Google tag (gtag.js). The stub below queues every gtag() call in
+      dataLayer; gtag.js (~180KB) and the portfolio guest script load only
+      after the page has loaded and the main thread is idle, so they never
+      compete with the HTML, CSS and app code for the first paint. gtag.js
+      replays the queue (config, page_view and any early events) on arrival.
+    -->
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
       gtag('config', 'G-30V6C5NXB6');
+      (function () {
+        function add(src) {
+          var s = document.createElement("script");
+          s.async = true;
+          s.src = src;
+          document.head.appendChild(s);
+        }
+        function later() {
+          add("https://www.googletagmanager.com/gtag/js?id=G-30V6C5NXB6");
+          // Lets this site take keys in the portfolio's :vsplit preview. Does nothing elsewhere.
+          add("https://rakshithnettar.com/wb-guest.js");
+        }
+        function onLoad() {
+          if ("requestIdleCallback" in window) requestIdleCallback(later, { timeout: 2000 });
+          else setTimeout(later, 1000);
+        }
+        if (document.readyState === "complete") onLoad();
+        else addEventListener("load", onLoad, { once: true });
+      })();
     </script>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -141,8 +163,6 @@
       ]
     }
     </script>
-    <!-- Lets this site take keys in the portfolio's :vsplit preview. Does nothing elsewhere. -->
-    <script defer src="https://rakshithnettar.com/wb-guest.js"></script>
   </head>
   <body>
     <div id="app"></div>

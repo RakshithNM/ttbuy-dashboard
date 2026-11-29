@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { track } from "../analytics";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
+import { now } from "../clock";
 import type { BankSeries } from "../types";
 import { shortName } from "../bankPalette";
 
@@ -10,10 +11,20 @@ const props = defineProps<{
   holidays?: Record<string, string>;
 }>();
 
-const today = new Date();
-const todayStr = today.toISOString().slice(0, 10);
-const viewYear = ref(today.getFullYear());
-const viewMonth = ref(today.getMonth());
+// From the shared clock, so the hydrated calendar matches the prerender and
+// then moves to the visitor's real date.
+const today = computed(() => new Date(now.value));
+const todayStr = computed(() => today.value.toISOString().slice(0, 10));
+const viewYear = ref(today.value.getFullYear());
+const viewMonth = ref(today.value.getMonth());
+// When the clock moves to a new month, show it, unless the visitor has
+// already navigated away from the month they were on.
+watch(today, (t, prev) => {
+  if (viewYear.value === prev.getFullYear() && viewMonth.value === prev.getMonth()) {
+    viewYear.value = t.getFullYear();
+    viewMonth.value = t.getMonth();
+  }
+});
 
 interface BestEntry { bank: string; color: string; rate: number; }
 
@@ -59,15 +70,15 @@ const calendarCells = computed<(CalCell | null)[]>(() => {
   const cells: (CalCell | null)[] = [];
   for (let i = 0; i < padding; i++) cells.push(null);
 
-  const firstDate = firstDataDate.value ?? todayStr;
+  const firstDate = firstDataDate.value ?? todayStr.value;
   for (let d = 1; d <= daysInMonth; d++) {
     const date = `${year}-${String(month + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
     cells.push({
       date,
       day: d,
       best: bestByDate.value.get(date) ?? null,
-      isToday: date === todayStr,
-      isFuture: date > todayStr,
+      isToday: date === todayStr.value,
+      isFuture: date > todayStr.value,
       isBeforeData: date < firstDate,
       isHoliday: !!props.holidays?.[date],
       holidayName: props.holidays?.[date] ?? "",
@@ -114,8 +125,8 @@ const canGoPrev = computed(() => {
 });
 
 const canGoNext = computed(() =>
-  viewYear.value < today.getFullYear() ||
-  (viewYear.value === today.getFullYear() && viewMonth.value < today.getMonth())
+  viewYear.value < today.value.getFullYear() ||
+  (viewYear.value === today.value.getFullYear() && viewMonth.value < today.value.getMonth())
 );
 
 function prevMonth() {

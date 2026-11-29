@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { cutoffIso } from "../clock";
 import { track } from "../analytics";
 import { computed, ref, watch } from "vue";
 import type { BankSeries } from "../types";
@@ -27,9 +28,7 @@ const bankSeries = computed(() => props.series.filter(s => s.category === "bank"
 
 const cutoffStr = computed(() => {
   const opt = RANGES.find(o => o.key === range.value)!;
-  const d = new Date();
-  d.setDate(d.getDate() - opt.days);
-  return d.toISOString().slice(0, 10);
+  return cutoffIso(opt.days);
 });
 
 interface BankAvg { name: string; color: string; avgRate: number; }
@@ -56,8 +55,9 @@ watch(bankAverages, (banks) => {
   const top = banks.slice(0, MAX_COMPARE).map(b => b.name);
   selected.value = new Set(top);
 }, { immediate: true });
-
-watch(() => props.currency, () => { selected.value = new Set(); });
+// No separate reset on currency change: bankAverages already changes with
+// the currency, so the watch above reselects the top 5. A reset here ran
+// after it and left the chart empty.
 
 function toggleBank(name: string) {
   const next = new Set(selected.value);

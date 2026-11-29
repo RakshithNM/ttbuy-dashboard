@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, useId } from "vue";
 import type { BankSeries } from "../types";
 import { shortName } from "../bankPalette";
 import { useDelayedHide } from "../useDelayedHide";
@@ -184,7 +184,8 @@ const showEndLabels = computed(() => visibleSeries.value.length <= 4);
 
 // ── Visual effects ──────────────────────────────────────────────────────────
 // Unique per instance so two charts on one page never share gradient ids.
-const uid = `lc${Math.random().toString(36).slice(2, 8)}`;
+// useId() is the same on the server and the client, so hydration matches.
+const uid = `lc${useId()}`;
 
 // Replays the draw-in when the dataset changes (currency / range), but not
 // when a single bank is toggled on or off.

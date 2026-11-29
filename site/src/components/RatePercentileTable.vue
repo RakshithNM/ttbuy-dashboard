@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { cutoffIso } from "../clock";
 import { track } from "../analytics";
 import { computed, ref } from "vue";
 import type { BankSeries } from "../types";
@@ -18,9 +19,7 @@ const bankSeries = computed(() => props.series.filter(s => s.category === "bank"
 
 const rows = computed(() => {
   const days = period.value === "30d" ? 30 : 90;
-  const cutoff = new Date();
-  cutoff.setDate(cutoff.getDate() - days);
-  const cutoffStr = cutoff.toISOString().slice(0, 10);
+  const cutoffStr = cutoffIso(days);
 
   const result = bankSeries.value
     .map(s => {
