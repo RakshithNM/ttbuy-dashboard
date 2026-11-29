@@ -18,9 +18,18 @@ const token = process.env.DATA_REPO_TOKEN
 const outDir = fileURLToPath(new URL('../public/data/', import.meta.url))
 mkdirSync(outDir, { recursive: true })
 
+// Workers Builds sets WORKERS_CI=1. There, a missing token must fail the
+// build: the fallback below would deploy the live site's old data again.
+if (process.env.WORKERS_CI && !token) {
+  throw new Error('fetch-data: DATA_REPO_TOKEN is not set in the Cloudflare build variables')
+}
+
 async function download(url, headers = {}) {
   const res = await fetch(url, { headers })
-  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`)
+  if (!res.ok) {
+    const body = (await res.text()).slice(0, 200)
+    throw new Error(`fetch-data: ${url.split('?')[0]}: HTTP ${res.status} ${body}`)
+  }
   return res.text()
 }
 
