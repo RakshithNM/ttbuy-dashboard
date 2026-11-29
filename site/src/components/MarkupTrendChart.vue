@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { track } from "../analytics";
 import { computed, ref, watch } from "vue";
 import type { BankSeries } from "../types";
 import { shortName, brandColor } from "../bankPalette";
@@ -74,6 +75,7 @@ watch(() => props.currency, () => { selected.value = new Set(); });
 
 function toggleBank(name: string) {
   const next = new Set(selected.value);
+  track("toggle_bank", { panel: "markup_trend", bank: name, state: next.has(name) ? "removed" : "added" });
   if (next.has(name)) {
     if (next.size > 1) next.delete(name); // keep at least one
   } else if (next.size < MAX_COMPARE) {
@@ -196,7 +198,7 @@ const TOOLTIP_W = 170;
             type="button"
             class="range-btn"
             :class="{ active: range === opt.key }"
-            @click="range = opt.key"
+            @click="range = opt.key; track('change_range', { panel: 'markup_trend', range: opt.key })"
           >{{ opt.label }}</button>
         </div>
       </div>

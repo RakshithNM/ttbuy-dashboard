@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { track } from "../analytics";
 import { computed, ref } from "vue";
 import type { BankSeries, FeesByBank, FeeSlab, BenchmarksByCurrency } from "../types";
 import type { CreditTimesByBank, CreditCategory } from "../creditTime";
@@ -290,6 +291,7 @@ const shareText = computed<string | null>(() => {
 
 function shareViaWhatsApp() {
   if (!shareText.value) return;
+  track("share", { method: "whatsapp", content_type: "rates" });
   window.open(`https://wa.me/?text=${encodeURIComponent(shareText.value)}`, "_blank", "noopener");
 }
 
@@ -340,7 +342,15 @@ const feeTooltipPos = ref({ top: 0, left: 0 });
 const cancelHideFeeTooltip = feeTooltip.cancelHide;
 const scheduleHideFeeTooltip = feeTooltip.scheduleHide;
 
+// open_fee_info is sent once per bank per page load, whether hover or tap
+// opened it, so moving the mouse across the icons does not flood GA.
+const feeInfoTracked = new Set<string>();
+
 function showFeeTooltip(bank: string, evt: Event) {
+  if (!feeInfoTracked.has(bank)) {
+    feeInfoTracked.add(bank);
+    track("open_fee_info", { panel: "today", bank });
+  }
   const target = evt.currentTarget as HTMLElement;
   const rect = target.getBoundingClientRect();
   const tooltipWidth = 280;
@@ -378,6 +388,7 @@ function toggleExpand(bank: string, evt: Event) {
   const target = evt.target as HTMLElement;
   if (target.closest('.fee-info') || target.closest('a')) return;
   expandedBank.value = expandedBank.value === bank ? null : bank;
+  if (expandedBank.value) track("expand_bank_row", { panel: "today", bank });
 }
 
 interface BankStats {
@@ -536,14 +547,14 @@ const splitSuggestion = computed<SplitSuggestion | null>(() => {
       <label for="remit-amount">If you receive</label>
       <div class="amount-field" :class="{ invalid: hasInvalidAmount }">
         <span class="prefix">{{ currencySymbol(currency) }}</span>
-        <input id="remit-amount" v-model.number="amount" type="number" min="1" step="1" inputmode="decimal" class="amount-input" :aria-invalid="hasInvalidAmount ? 'true' : undefined" />
+        <input id="remit-amount" v-model.number="amount" type="number" min="1" step="1" inputmode="decimal" class="amount-input" @change="track('change_amount', { panel: 'today', field: 'amount', fx_currency: currency, amount: Number(($event.target as HTMLInputElement).value) || 0 })" :aria-invalid="hasInvalidAmount ? 'true' : undefined" />
       </div>
       <span class="suffix">{{ currency }}, here's what each bank credits you after fees (where known)</span>
       <div class="deduction-control">
         <label for="deduction-amount">Deducted before arrival</label>
         <div class="amount-field" :class="{ invalid: hasInvalidDeduction }">
           <span class="prefix">{{ currencySymbol(currency) }}</span>
-          <input id="deduction-amount" v-model.number="deduction" type="number" min="0" step="0.01" inputmode="decimal" class="amount-input deduction-input" aria-describedby="deduction-note" :aria-invalid="hasInvalidDeduction ? 'true' : undefined" />
+          <input id="deduction-amount" v-model.number="deduction" type="number" min="0" step="0.01" inputmode="decimal" class="amount-input deduction-input" @change="track('change_amount', { panel: 'today', field: 'deduction', fx_currency: currency, amount: Number(($event.target as HTMLInputElement).value) || 0 })" aria-describedby="deduction-note" :aria-invalid="hasInvalidDeduction ? 'true' : undefined" />
         </div>
         <div class="deduction-presets" role="group" aria-label="Typical deductions">
           <button
@@ -553,7 +564,7 @@ const splitSuggestion = computed<SplitSuggestion | null>(() => {
             class="deduction-chip"
             :class="{ active: safeDeduction === p }"
             :aria-pressed="safeDeduction === p"
-            @click="deduction = p"
+            @click="deduction = p; track('select_deduction', { panel: 'today', fx_currency: currency, amount: p })"
           >{{ currencySymbol(currency) }}{{ p }}</button>
         </div>
         <span id="deduction-note" class="deduction-note">
@@ -610,14 +621,14 @@ const splitSuggestion = computed<SplitSuggestion | null>(() => {
         :class="`insight-chip--${chip.tone}`"
         :aria-expanded="showInsights"
         aria-controls="insight-details"
-        @click="showInsights = !showInsights"
+        @click="showInsights = !showInsights; track('toggle_insights', { panel: 'today', state: showInsights ? 'open' : 'closed', source: 'chip' })"
       >{{ chip.label }}</button>
       <button
         type="button"
         class="insight-toggle"
         :aria-expanded="showInsights"
         aria-controls="insight-details"
-        @click="showInsights = !showInsights"
+        @click="showInsights = !showInsights; track('toggle_insights', { panel: 'today', state: showInsights ? 'open' : 'closed', source: 'button' })"
       >
         {{ showInsights ? 'Hide details' : 'Details' }}
         <svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true" :class="{ flipped: showInsights }">

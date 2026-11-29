@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { track } from "../analytics";
 import { computed, ref, watch } from "vue";
 import type { RatesByCurrency, FeesByBank, FeeSlab } from "../types";
 import { brandColor, isPlatform, shortName, sortByBankOrder } from "../bankPalette";
@@ -135,6 +136,7 @@ const verdict = computed(() => {
 });
 
 function swapBanks() {
+  track("swap_banks", { panel: "head_to_head" });
   [bankA.value, bankB.value] = [bankB.value, bankA.value];
 }
 </script>
@@ -144,7 +146,7 @@ function swapBanks() {
     <div class="selectors">
       <div class="selector-block">
         <span class="bank-swatch" :style="{ background: colorA }" aria-hidden="true"></span>
-        <select v-model="bankA" name="bank-a" class="bank-select" aria-label="Bank A">
+        <select v-model="bankA" name="bank-a" @change="track('select_bank', { panel: 'head_to_head', slot: 'a', bank: bankA })" class="bank-select" aria-label="Bank A">
           <option v-for="bank in allBanks" :key="bank" :value="bank">{{ bank }}</option>
         </select>
       </div>
@@ -158,7 +160,7 @@ function swapBanks() {
 
       <div class="selector-block">
         <span class="bank-swatch" :style="{ background: colorB }" aria-hidden="true"></span>
-        <select v-model="bankB" name="bank-b" class="bank-select" aria-label="Bank B">
+        <select v-model="bankB" name="bank-b" @change="track('select_bank', { panel: 'head_to_head', slot: 'b', bank: bankB })" class="bank-select" aria-label="Bank B">
           <option v-for="bank in allBanks" :key="bank" :value="bank">{{ bank }}</option>
         </select>
       </div>

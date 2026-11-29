@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { track } from "../analytics";
 import { computed, ref } from "vue";
 import type { BankSeries } from "../types";
 import { shortName, brandColor } from "../bankPalette";
@@ -23,6 +24,7 @@ const sortDir = ref<SortDir>("desc");
 
 // Consistency sorts ascending by default (lower stddev = more consistent = better)
 function setSort(k: SortKey) {
+  track("sort_table", { panel: "leaderboard", key: k });
   if (sortKey.value === k) {
     sortDir.value = sortDir.value === "desc" ? "asc" : "desc";
   } else {
@@ -151,7 +153,7 @@ function sortIcon(k: SortKey) {
           type="button"
           class="range-btn"
           :class="{ active: range === opt.key }"
-          @click="range = opt.key"
+          @click="range = opt.key; track('change_range', { panel: 'leaderboard', range: opt.key })"
         >{{ opt.label }}</button>
       </div>
     </div>

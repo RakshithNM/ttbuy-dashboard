@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { track } from "../analytics";
 import { computed, ref, watch } from "vue";
 import type { RatesByCurrency, FeesByBank, FeeSlab } from "../types";
 import { brandColor, isPlatform, shortName } from "../bankPalette";
@@ -148,6 +149,7 @@ function daysAgo(dateStr: string): string {
         :max="latestDate"
         class="date-input"
         aria-label="Select date"
+        @change="track('change_date', { panel: 'what_if', date: selectedDate })"
       />
       <div
         v-if="currencies.length > 1"
@@ -166,7 +168,7 @@ function daysAgo(dateStr: string): string {
           :aria-checked="currency === c"
           :tabindex="currency === c ? 0 : -1"
           :data-currency="c"
-          @click="currency = c"
+          @click="currency !== c && track('select_currency', { panel: 'what_if', fx_currency: c }); currency = c"
         >{{ c }}</button>
       </div>
       <div class="amt-block">
@@ -175,6 +177,7 @@ function daysAgo(dateStr: string): string {
           v-model="amountStr"
           type="number"
           name="what-if-amount"
+          @change="track('change_amount', { panel: 'what_if', field: 'amount', fx_currency: currency, amount: Number(amountStr) || 0 })"
           min="1"
           step="100"
           class="amt-input"

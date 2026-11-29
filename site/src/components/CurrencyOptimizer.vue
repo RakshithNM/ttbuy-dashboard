@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { track } from "../analytics";
 import { computed, ref } from "vue";
 import type { RatesByCurrency, FeesByBank, FeeSlab } from "../types";
 import { brandColor, isBenchmark, isPlatform, shortName } from "../bankPalette";
@@ -153,8 +154,8 @@ function formatForeign(amount: number, symbol: string): string {
       <div class="optimizer-header-top">
         <h2 class="optimizer-title">Currency optimizer</h2>
         <div class="mode-toggle" role="group" aria-label="Calculator direction">
-          <button type="button" :class="{ active: mode === 'forward' }" @click="mode = 'forward'">Foreign → ₹</button>
-          <button type="button" :class="{ active: mode === 'reverse' }" @click="mode = 'reverse'">₹ → Foreign</button>
+          <button type="button" :class="{ active: mode === 'forward' }" @click="mode = 'forward'; track('change_mode', { panel: 'optimizer', mode: 'forward' })">Foreign → ₹</button>
+          <button type="button" :class="{ active: mode === 'reverse' }" @click="mode = 'reverse'; track('change_mode', { panel: 'optimizer', mode: 'reverse' })">₹ → Foreign</button>
         </div>
       </div>
       <p class="optimizer-sub">
@@ -175,6 +176,7 @@ function formatForeign(amount: number, symbol: string): string {
             min="1"
             class="amount-input"
             :aria-label="`Amount in ${c}`"
+            @change="track('change_amount', { panel: 'optimizer', field: 'amount', fx_currency: c, amount: Number(amounts[c]) || 0 })"
             @focus="($event.target as HTMLInputElement).select()"
           />
         </div>
@@ -193,6 +195,7 @@ function formatForeign(amount: number, symbol: string): string {
             min="1"
             class="amount-input reverse-amount-input"
             aria-label="Target INR amount"
+            @change="track('change_amount', { panel: 'optimizer', field: 'target_inr', amount: Number(targetInr) || 0 })"
             @focus="($event.target as HTMLInputElement).select()"
           />
         </div>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { track } from "../analytics";
 import { computed, ref } from "vue";
 import type { BankSeries } from "../types";
 import { shortName, brandColor } from "../bankPalette";
@@ -74,6 +75,7 @@ function barColor(pct: number): string {
 }
 
 function setSort(k: SortKey) {
+  track("sort_table", { panel: "percentile", key: k });
   sortKey.value = k;
 }
 </script>
@@ -88,8 +90,8 @@ function setSort(k: SortKey) {
         <button type="button" class="sort-btn" :class="{ active: sortKey === 'bank' }" @click="setSort('bank')">Name</button>
       </div>
       <div class="period-group" role="group" aria-label="Period">
-        <button type="button" class="period-btn" :class="{ active: period === '30d' }" @click="period = '30d'">30 days</button>
-        <button type="button" class="period-btn" :class="{ active: period === '90d' }" @click="period = '90d'">90 days</button>
+        <button type="button" class="period-btn" :class="{ active: period === '30d' }" @click="period = '30d'; track('change_range', { panel: 'percentile', range: '30d' })">30 days</button>
+        <button type="button" class="period-btn" :class="{ active: period === '90d' }" @click="period = '90d'; track('change_range', { panel: 'percentile', range: '90d' })">90 days</button>
       </div>
     </div>
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { track } from "../analytics";
 import { computed, ref } from "vue";
 import type { BankSeries, FeesByBank } from "../types";
 import { areaPathFor, bisectNearest, createLinearScale, createTimeScale, downsampleDates, linePathFor, ticksAtStep } from "../chartScales";
@@ -167,7 +168,7 @@ const TOOLTIP_H = 44;
           type="button"
           class="range-btn"
           :class="{ active: range === opt.key }"
-          @click="range = opt.key"
+          @click="range = opt.key; track('change_range', { panel: 'opportunity_cost', range: opt.key })"
         >{{ opt.label }}</button>
       </div>
     </div>

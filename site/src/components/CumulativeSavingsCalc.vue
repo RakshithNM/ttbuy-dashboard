@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { track } from "../analytics";
 import { computed, ref, watch } from "vue";
 import type { BankSeries, FeesByBank } from "../types";
 import { shortName } from "../bankPalette";
@@ -223,7 +224,7 @@ const bankBLabel = computed(() => {
       <div class="bank-selectors">
         <div class="bank-select-group">
           <label class="select-label" for="csc-bank-a">Your bank</label>
-          <select id="csc-bank-a" v-model="bankA" class="bank-select">
+          <select id="csc-bank-a" v-model="bankA" @change="track('select_bank', { panel: 'savings', slot: 'a', bank: bankA })" class="bank-select">
             <option value="" disabled>Choose bank…</option>
             <option v-for="name in bankNames" :key="name" :value="name">{{ shortName(name) }}</option>
           </select>
@@ -231,7 +232,7 @@ const bankBLabel = computed(() => {
         <span class="vs-arrow" aria-hidden="true">→</span>
         <div class="bank-select-group">
           <label class="select-label" for="csc-bank-b">Compare against</label>
-          <select id="csc-bank-b" v-model="bankB" class="bank-select">
+          <select id="csc-bank-b" v-model="bankB" @change="track('select_bank', { panel: 'savings', slot: 'b', bank: bankB })" class="bank-select">
             <option value="__best__">Best available each day</option>
             <option
               v-for="name in bankNames"
@@ -249,7 +250,7 @@ const bankBLabel = computed(() => {
           type="button"
           class="range-btn"
           :class="{ active: range === opt.key }"
-          @click="range = opt.key"
+          @click="range = opt.key; track('change_range', { panel: 'savings', range: opt.key })"
         >{{ opt.label }}</button>
       </div>
     </div>

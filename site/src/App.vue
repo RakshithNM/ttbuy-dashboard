@@ -22,6 +22,7 @@ import type { BankSeries, FeesByBank, RatesByCurrency, BenchmarksByCurrency } fr
 import { useHead } from "@unhead/vue";
 import { BANK_PAGES, SITE_URL, bankPagePath } from "./bankPages";
 import { scrollToEl, scrollToTop } from "./smoothScroll";
+import { track, trackScrollDepth, trackSectionViews } from "./analytics";
 
 // Set on a bank's own page (see bankPages.ts): the same dashboard, with the
 // header, hero and FAQ about this bank instead of the market as a whole.
@@ -90,6 +91,16 @@ const isDark = computed(() => (themePref.value === "system" ? osDark.value : the
 
 const onOsThemeChange = (e: MediaQueryListEvent) => { osDark.value = e.matches; };
 onMounted(() => osDarkQuery?.addEventListener("change", onOsThemeChange));
+
+// Section views and scroll depth. Panels below the fold are async
+// components, so wait a tick for them to be in the DOM before observing.
+let stopSectionViews = () => {};
+let stopScrollDepth = () => {};
+onMounted(() => {
+  stopScrollDepth = trackScrollDepth();
+  setTimeout(() => { stopSectionViews = trackSectionViews(); }, 0);
+});
+onBeforeUnmount(() => { stopSectionViews(); stopScrollDepth(); });
 onBeforeUnmount(() => osDarkQuery?.removeEventListener("change", onOsThemeChange));
 
 function setThemeColor(dark: boolean) {
@@ -116,6 +127,7 @@ function withViewTransition(apply: () => void) {
 function toggleTheme() {
   withViewTransition(() => {
     const nextDark = !isDark.value;
+    track("toggle_theme", { theme: nextDark ? "dark" : "light" });
     const pref: ThemePref = nextDark === osDark.value ? "system" : nextDark ? "dark" : "light";
     themePref.value = pref;
     applyThemePref(pref);
@@ -189,6 +201,7 @@ const deduction = ref<number>(
 const bankAmount = computed(() => Math.max(0, amount.value - (Number(deduction.value) || 0)));
 
 function setCurrency(code: string) {
+  if (code !== currency.value) track("select_currency", { fx_currency: code, panel: "main" });
   withViewTransition(() => { currency.value = code; });
 }
 
@@ -197,6 +210,7 @@ function onCurrencyKeydown(e: KeyboardEvent) {
 }
 
 function toggleTableView() {
+  track("toggle_view", { panel: "history", view: showTable.value ? "chart" : "table" });
   withViewTransition(() => { showTable.value = !showTable.value; });
 }
 
@@ -277,6 +291,7 @@ async function copyShareLink() {
   if (canNativeShare) {
     try {
       await navigator.share({ title: document.title, url: window.location.href });
+      track("share", { method: "native", content_type: "page" });
       return;
     } catch (e) {
       // AbortError = user cancelled the sheet — not an error worth handling.
@@ -285,6 +300,7 @@ async function copyShareLink() {
     }
   }
   await copyLinkToClipboard();
+  track("share", { method: "copy_link", content_type: "page" });
 }
 
 onBeforeUnmount(() => { if (copiedTimer) clearTimeout(copiedTimer); });
@@ -414,6 +430,7 @@ const filteredSeries = computed<BankSeries[]>(() => {
 
 function toggleBank(name: string) {
   const next = new Set(hidden.value);
+  track("toggle_bank", { panel: "history", bank: name, state: next.has(name) ? "shown" : "hidden" });
   if (next.has(name)) next.delete(name);
   else next.add(name);
   hidden.value = next;
@@ -485,6 +502,7 @@ function exitCompareMode() {
 // which already runs inside setCurrency's own transition; nesting a second
 // startViewTransition into that would fight the first one.
 function toggleCompareMode() {
+  track("toggle_compare", { panel: "history", state: compareMode.value ? "off" : "on" });
   withViewTransition(() => {
     if (compareMode.value) exitCompareMode(); else enterCompareMode();
   });
@@ -493,6 +511,7 @@ function toggleCompareMode() {
 function toggleCompareBank(name: string) {
   const c = compare.value;
   if (c.kind === "off") return;
+  track("compare_bank", { panel: "history", bank: name, state: c.selected.has(name) ? "removed" : "added" });
   const next = new Set(c.selected);
   if (next.has(name)) {
     if (next.size === 1) return;
@@ -621,6 +640,7 @@ function exportCsv() {
   const c = compare.value;
   const series = c.kind === "on" ? base.filter(s => c.selected.has(s.name)) : base;
   if (!series.length) return;
+  track("export_csv", { fx_currency: currency.value, range: range.value });
 
   const dates = [...new Set(series.flatMap(s => s.points.map(p => p.date)))].sort();
   const lookup: Record<string, Record<string, number | undefined>> = {};
@@ -844,6 +864,7 @@ const heroCoversStaleness = computed(() =>
 
 // Bank name in the hero jumps to (and briefly highlights) that bank's row.
 function goToBankRow(name: string) {
+  track("go_to_bank", { bank: name });
   const row = document.querySelector<HTMLElement>(`tr[data-bank="${CSS.escape(name)}"]`);
   if (!row) return;
   const panel = row.closest<HTMLElement>(".panel");
@@ -920,6 +941,7 @@ function holdSectionInPlace(el: HTMLElement) {
 }
 
 function goToSection(id: string) {
+  track("nav_click", { section: id });
   const el = document.getElementById(id);
   if (!el) return;
   // Below-fold panels are faded in by an observer; clear that so a jump
@@ -1279,8 +1301,8 @@ const stableBank = computed<StableBankResult | null>(() => {
           <circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.5" />
           <line x1="11" y1="11" x2="14.5" y2="14.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
         </svg>
-        <input v-model="bankQuery" type="search" name="bank-search" placeholder="Search banks…" aria-label="Search banks" class="bank-search-input" />
-        <button v-if="bankQuery" type="button" class="clear-search" aria-label="Clear search" @click="bankQuery = ''">✕</button>
+        <input v-model="bankQuery" type="search" name="bank-search" placeholder="Search banks…" aria-label="Search banks" class="bank-search-input" @change="bankQuery.trim() && track('search', { search_term: bankQuery.trim() })" />
+        <button v-if="bankQuery" type="button" class="clear-search" aria-label="Clear search" @click="bankQuery = ''; track('clear_search')">✕</button>
       </div>
       <button type="button" class="export-btn" :title="`Download ${currency} rates as CSV`" @click="exportCsv">
         <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
@@ -1354,7 +1376,7 @@ const stableBank = computed<StableBankResult | null>(() => {
               class="range-btn"
               :class="{ active: range === opt.key }"
               :aria-pressed="range === opt.key"
-              @click="range = opt.key"
+              @click="range = opt.key; track('change_range', { panel: 'history', range: opt.key })"
             >
               {{ opt.label }}
             </button>
@@ -1429,13 +1451,13 @@ const stableBank = computed<StableBankResult | null>(() => {
             type="button"
             class="range-btn"
             :class="{ active: rankRange === '30d' }"
-            @click="rankRange = '30d'"
+            @click="rankRange = '30d'; track('change_range', { panel: 'rankings', range: '30d' })"
           >30 days</button>
           <button
             type="button"
             class="range-btn"
             :class="{ active: rankRange === '90d' }"
-            @click="rankRange = '90d'"
+            @click="rankRange = '90d'; track('change_range', { panel: 'rankings', range: '90d' })"
           >90 days</button>
         </div>
       </div>
@@ -1497,7 +1519,7 @@ const stableBank = computed<StableBankResult | null>(() => {
     :aria-hidden="showBackToTop ? undefined : 'true'"
     aria-label="Back to top"
     title="Back to top"
-    @click="scrollToTop"
+    @click="track('back_to_top'); scrollToTop()"
   >
     <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
       <path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
@@ -1585,11 +1607,11 @@ const stableBank = computed<StableBankResult | null>(() => {
       </template>
     </nav>
     <div class="footer-credits">
-      <span>Built by <a href="https://rakshithnettar.com" target="_blank" rel="noopener noreferrer">Rakshith Nettar</a></span>
+      <span>Built by <a href="https://rakshithnettar.com" target="_blank" rel="noopener noreferrer" @click="track('outbound_click', { link: 'author' })">Rakshith Nettar</a></span>
       <span class="footer-sep" aria-hidden="true">·</span>
       <a href="/about">About and data sources</a>
       <span class="footer-sep" aria-hidden="true">·</span>
-      <a href="https://bellare.gumroad.com/l/tiffp" target="_blank" rel="noopener noreferrer">Buy me a coffee</a>
+      <a href="https://bellare.gumroad.com/l/tiffp" target="_blank" rel="noopener noreferrer" @click="track('outbound_click', { link: 'buy_me_a_coffee' })">Buy me a coffee</a>
       <span class="footer-sep" aria-hidden="true">·</span>
       <span>Not affiliated with any bank</span>
     </div>

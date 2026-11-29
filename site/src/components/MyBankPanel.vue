@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { track } from "../analytics";
 import { computed, ref } from "vue";
 import type { BankSeries, FeesByBank, FeeSlab } from "../types";
 import { brandColor, shortName } from "../bankPalette";
@@ -190,6 +191,7 @@ const negotiationSvgRef = ref<SVGSVGElement | null>(null);
 const exportingCard = ref(false);
 
 async function downloadNegotiationCard() {
+  track("download_card", { panel: "my_bank", bank: myBank.value });
   const svgEl = negotiationSvgRef.value;
   if (!svgEl || exportingCard.value) return;
   exportingCard.value = true;
@@ -238,7 +240,7 @@ async function downloadNegotiationCard() {
       <label class="mbp-prompt-label" for="mbp-select-empty">Set your bank</label>
       <span class="mbp-prompt-hint">See instantly how your rate compares to the best today</span>
     </div>
-    <select id="mbp-select-empty" v-model="myBank" class="mbp-select-inline" aria-label="Set my bank">
+    <select id="mbp-select-empty" v-model="myBank" @change="track('select_bank', { panel: 'my_bank', slot: 'mine', bank: ($event.target as HTMLSelectElement).value })" class="mbp-select-inline" aria-label="Set my bank">
       <option value="">Choose your bank…</option>
       <option v-for="bank in allBanks" :key="bank" :value="bank">{{ bank }}</option>
     </select>
@@ -250,10 +252,10 @@ async function downloadNegotiationCard() {
     <div class="mbp-header">
       <span class="mbp-swatch" :style="{ background: myColor }" aria-hidden="true" />
       <span class="mbp-label">My bank</span>
-      <select v-model="myBank" name="my-bank" class="mbp-select" aria-label="Change my bank">
+      <select v-model="myBank" name="my-bank" @change="track('select_bank', { panel: 'my_bank', slot: 'mine', bank: ($event.target as HTMLSelectElement).value })" class="mbp-select" aria-label="Change my bank">
         <option v-for="bank in allBanks" :key="bank" :value="bank">{{ bank }}</option>
       </select>
-      <button type="button" class="mbp-clear" aria-label="Clear my bank" @click="myBank = ''">✕</button>
+      <button type="button" class="mbp-clear" aria-label="Clear my bank" @click="myBank = ''; track('clear_my_bank', { panel: 'my_bank' })">✕</button>
     </div>
 
     <!-- State body -->

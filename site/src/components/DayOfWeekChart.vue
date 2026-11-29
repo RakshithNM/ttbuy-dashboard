@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { track } from "../analytics";
 import { computed, ref } from "vue";
 import type { BankSeries } from "../types";
 import { shortName, brandColor } from "../bankPalette";
@@ -149,7 +150,7 @@ function sign(n: number): string {
         type="button"
         class="toggle-btn"
         :class="{ active: view === opt.key }"
-        @click="view = opt.key"
+        @click="view = opt.key; track('toggle_view', { panel: 'day_of_week', view: opt.key })"
       >{{ opt.label }}</button>
     </div>
 

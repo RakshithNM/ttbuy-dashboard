@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { track } from "../analytics";
 import { computed, ref } from "vue";
 import type { BankSeries } from "../types";
 import { shortName } from "../bankPalette";
@@ -119,12 +120,14 @@ const canGoNext = computed(() =>
 
 function prevMonth() {
   if (!canGoPrev.value) return;
+  track("calendar_nav", { panel: "calendar", direction: "prev" });
   if (viewMonth.value === 0) { viewYear.value--; viewMonth.value = 11; }
   else viewMonth.value--;
 }
 
 function nextMonth() {
   if (!canGoNext.value) return;
+  track("calendar_nav", { panel: "calendar", direction: "next" });
   if (viewMonth.value === 11) { viewYear.value++; viewMonth.value = 0; }
   else viewMonth.value++;
 }

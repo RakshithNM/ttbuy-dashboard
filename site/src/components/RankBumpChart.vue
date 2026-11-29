@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { track } from "../analytics";
 import { computed, ref, watch } from "vue";
 import type { BankSeries } from "../types";
 import { shortName } from "../bankPalette";
@@ -60,6 +61,7 @@ watch(() => props.currency, () => { selected.value = new Set(); });
 
 function toggleBank(name: string) {
   const next = new Set(selected.value);
+  track("toggle_bank", { panel: "rankings", bank: name, state: next.has(name) ? "removed" : "added" });
   if (next.has(name)) {
     if (next.size > MIN_COMPARE) next.delete(name);
   } else if (next.size < MAX_COMPARE) {
