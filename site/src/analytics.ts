@@ -1,9 +1,10 @@
 // GA4 events for what people do on the page: buttons, toggles, inputs,
 // which sections they reach, and how far they scroll.
 //
-// Events go to GA only on the production host. Anywhere else (local dev,
-// someone's copy of the project) they are logged to the console as
-// "[analytics] <event> {params}", so testing never pollutes the reports.
+// Events go to GA from every host, so copies of the project show up in the
+// reports too. Filter by Hostname in GA to separate them. Off the
+// production host, each event is also logged to the console as
+// "[analytics] <event> {params}" for debugging.
 
 const PROD_HOST = "ttbuyrates.rakshithnettar.com";
 
@@ -17,10 +18,7 @@ declare global {
 
 export function track(event: string, params: Params = {}): void {
   if (typeof window === "undefined") return; // prerender
-  if (window.location.hostname !== PROD_HOST) {
-    console.debug("[analytics]", event, params);
-    return;
-  }
+  if (window.location.hostname !== PROD_HOST) console.debug("[analytics]", event, params);
   window.gtag?.("event", event, params);
 }
 
