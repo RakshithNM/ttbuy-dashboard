@@ -1,0 +1,15 @@
+// Cloudflare Workers static-assets config for the dashboard (built into
+// site/dist by Workers Builds). Kept at the repo root so `wrangler deploy`
+// finds it from the root or from site/.
+{
+  "name": "ttbuy-dashboard",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./site/dist",
+    // Unknown paths get site/dist/404.html with a 404 status. Without this,
+    // Workers Builds used single-page-application mode: every unknown path
+    // got the dashboard HTML with a 200, which search engines index as a
+    // real page and which the client then had to re-render as the 404 page.
+    "not_found_handling": "404-page"
+  }
+}
