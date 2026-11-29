@@ -10,3 +10,6 @@ site/dist/
 /data/
 site/public/data/*
 !site/public/data/holidays.json
+
+# Local Wrangler/Miniflare dev state
+.wrangler/
