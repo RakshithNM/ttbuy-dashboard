@@ -107,6 +107,9 @@ export default defineConfig({
     // The 404 page also drops index.html's canonical, which points at "/".
     onPageRendered: (route, html) => {
       html = deferEntryUntilPainted(inlineStylesheet(html))
+      // Records which route this HTML was prerendered for; main.ts hydrates
+      // only when the address matches it (see there).
+      html = html.replace('<html', `<html data-ssg-route="${route}"`)
       if (route !== '/about' && route !== '/feed' && route !== '/404') return html
       html = html.replace(/<script type="application\/ld\+json">\s*\{\s*"@context": "https:\/\/schema\.org",\s*"@type": "FAQPage"[\s\S]*?<\/script>\s*/, '')
       if (route === '/404') html = html.replace(/<link rel="canonical"[^>]*>\s*/, '')

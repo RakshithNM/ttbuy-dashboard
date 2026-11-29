@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="en">
   <head>
+    <!-- First, so it falls inside the first 1024 bytes the browser checks. -->
+    <meta charset="UTF-8" />
     <!--
       Google tag (gtag.js). The stub below queues every gtag() call in
       dataLayer; gtag.js (~180KB) and the portfolio guest script load only
@@ -33,7 +35,6 @@
         else addEventListener("load", onLoad, { once: true });
       })();
     </script>
-    <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />

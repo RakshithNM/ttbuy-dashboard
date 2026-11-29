@@ -147,8 +147,10 @@ const xTicks = computed<string[]>(() => {
 });
 
 function formatShortDate(dateStr: string): string {
+  // "YYYY-MM-DD" parses as UTC midnight; format it in UTC too, or visitors
+  // west of UTC see the day before.
   const d = new Date(dateStr);
-  return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+  return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", timeZone: "UTC" });
 }
 
 // d3 scales are degenerate (domain start === end) when there's a single
