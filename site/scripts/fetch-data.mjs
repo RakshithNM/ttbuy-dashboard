@@ -3,10 +3,12 @@
 //
 // 1. DATA_REPO_TOKEN is set (the Cloudflare build): download every file from
 //    the private data repo and overwrite the local copies.
-// 2. No token, files already present (a local scrape): keep them.
-// 3. No token, files missing (a fresh clone or CI): download the copies the
+// 2. No token, ../data/ has the file (the owner's clone of the data repo):
+//    copy it, so the local site always shows the local data.
+// 3. No token, files already present: keep them.
+// 4. No token, files missing (a fresh clone or CI): download the copies the
 //    live site already serves, so the site builds without the private repo.
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const FILES = ['rates.json', 'fees.json', 'benchmarks.json', 'status.json']
@@ -16,6 +18,7 @@ const SITE_URL = 'https://ttbuyrates.rakshithnettar.com'
 const token = process.env.DATA_REPO_TOKEN
 
 const outDir = fileURLToPath(new URL('../public/data/', import.meta.url))
+const localDataDir = fileURLToPath(new URL('../../data/', import.meta.url))
 mkdirSync(outDir, { recursive: true })
 
 // Workers Builds sets WORKERS_CI=1. There, a missing token must fail the
@@ -46,6 +49,9 @@ for (const file of FILES) {
     )
     writeFileSync(dest, body)
     console.log(`fetch-data: ${file} from ${DATA_REPO}@${DATA_REF}`)
+  } else if (existsSync(`${localDataDir}${file}`)) {
+    copyFileSync(`${localDataDir}${file}`, dest)
+    console.log(`fetch-data: ${file} from local data/`)
   } else if (existsSync(dest)) {
     console.log(`fetch-data: ${file} kept (local copy)`)
   } else {

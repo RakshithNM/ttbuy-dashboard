@@ -230,8 +230,10 @@ npm run dev
 ```
 
 `npm run dev` and `npm run build` first run `scripts/fetch-data.mjs`. If
-`site/public/data/` has no data files, it downloads the ones the live site
-serves, so you can work on the site without the data repo.
+`data/` (the data repo clone) exists, it copies the files from there, so the
+local site shows your local data. If not, and `site/public/data/` has no data
+files, it downloads the ones the live site serves, so you can work on the site
+without the data repo.
 
 ## Name and logo
 
