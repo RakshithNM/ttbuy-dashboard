@@ -6,7 +6,7 @@ import type { CreditTimesByBank, CreditCategory } from "../creditTime";
 import { shortName, sourceUrl } from "../bankPalette";
 import { currencySymbol } from "../currencies";
 import { useDelayedHide } from "../useDelayedHide";
-import { staleReason } from "../scrapeStatus";
+import { isWaiting, lastRunTime, staleReason } from "../scrapeStatus";
 
 const props = defineProps<{
   series: BankSeries[];
@@ -315,6 +315,15 @@ const rateSpread = computed(() => {
     ? (best.netReceive - worst.netReceive) + safeDeduction.value * rateGap
     : null;
   return { rateGap, receiveGap };
+});
+
+// "No newer rate at the 11:05 AM check" once in the "Older rates" header,
+// when at least one stale bank's page was read but still showed an old rate.
+const staleSectionNote = computed(() => {
+  if (!latestDate.value) return "";
+  const time = lastRunTime();
+  const check = time && staleBanks.value.some((r) => isWaiting(r.bank)) ? ` No newer rate at the ${time} check.` : "";
+  return `Not updated on ${formatDate(latestDate.value)}.${check} Ranked by date, then amount.`;
 });
 
 const firstPlatformIndex = computed(() => rows.value.findIndex((r) => r.category === "platform"));
@@ -779,14 +788,18 @@ const splitSuggestion = computed<SplitSuggestion | null>(() => {
           <template v-for="(row, i) in rows" :key="row.bank">
             <tr v-if="i === firstStaleIndex" class="platform-divider">
               <td colspan="6" class="platform-section-header">
-                Older rates
-                <span class="platform-section-note">Not updated on {{ formatDate(latestDate!) }}; ranked by date, then amount</span>
+                <div class="section-label">
+                  Older rates
+                  <span class="platform-section-note">{{ staleSectionNote }}</span>
+                </div>
               </td>
             </tr>
             <tr v-if="row.category === 'platform' && i === firstPlatformIndex" class="platform-divider">
               <td colspan="6" class="platform-section-header">
-                Remittance platforms
-                <span class="platform-section-note">Rate applied to your transfer, no deduction on recipient side</span>
+                <div class="section-label">
+                  Remittance platforms
+                  <span class="platform-section-note">Rate applied to your transfer, no deduction on recipient side</span>
+                </div>
               </td>
             </tr>
             <tr :data-bank="row.bank" :class="{ best: row.bank === bestBank, expanded: expandedBank === row.bank, clickable: true }" :style="{ '--row-accent': row.color }" @click="toggleExpand(row.bank, $event)">
@@ -1773,8 +1786,28 @@ tr.row-flash > td {
     font-style: italic;
   }
 
+  // The header cell spans the full table, which is wider than a phone
+  // screen. Pin the label to the left edge and cap it at the visible width,
+  // so the note wraps instead of running off-screen.
+  .section-label {
+    position: sticky;
+    left: 8px;
+    max-width: calc(100vw - 88px);
+    white-space: normal;
+  }
+
   @media (max-width: 480px) {
     font-size: 13px;
+
+    .platform-section-header {
+      font-size: 11px;
+    }
+
+    .platform-section-note {
+      display: block;
+      margin: 2px 0 0;
+      line-height: 1.35;
+    }
 
     th,
     td {

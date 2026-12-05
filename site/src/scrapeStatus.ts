@@ -62,8 +62,23 @@ export function bankCheck(bank: string): BankCheck | null {
 }
 
 /**
+ * True when the last check found the bank's page readable but still showing
+ * an older rate. The table says this once, in the "Older rates" header, not
+ * on each row: every bank is checked in the same run.
+ */
+export function isWaiting(bank: string): boolean {
+  return !DISCONTINUED_BANKS[bank] && bankCheck(bank)?.result === "waiting";
+}
+
+/** "4:03 PM": the time of the last scraper run, or null. */
+export function lastRunTime(): string | null {
+  return scrapeStatus.checkedAt ? fmtCheckTime(scrapeStatus.checkedAt) : null;
+}
+
+/**
  * One short line on why a bank's rate is older than the others, for the
- * table's date cell. Null when the status file has nothing useful to add.
+ * table's date cell. Null when the status file has nothing useful to add,
+ * and for "waiting" banks (the section header covers those).
  */
 export function staleReason(bank: string): string | null {
   if (DISCONTINUED_BANKS[bank]) return "No longer checked";
@@ -74,7 +89,6 @@ export function staleReason(bank: string): string | null {
       ? `Can't read bank's page since ${fmtCheckDate(c.failingSince)}`
       : `Can't read bank's page (${fmtCheckTime(c.checkedAt)})`;
   }
-  if (c.result === "waiting") return `No newer rate at ${fmtCheckTime(c.checkedAt)}`;
   return null;
 }
 
