@@ -1666,8 +1666,6 @@ const stableBank = computed<StableBankResult | null>(() => {
       <span class="footer-sep" aria-hidden="true">·</span>
       <a href="/about">About and data sources</a>
       <span class="footer-sep" aria-hidden="true">·</span>
-      <a href="https://bellare.gumroad.com/l/tiffp" target="_blank" rel="noopener noreferrer" @click="track('outbound_click', { link: 'buy_me_a_coffee' })">Buy me a coffee</a>
-      <span class="footer-sep" aria-hidden="true">·</span>
       <span>Not affiliated with any bank</span>
     </div>
   </footer>
