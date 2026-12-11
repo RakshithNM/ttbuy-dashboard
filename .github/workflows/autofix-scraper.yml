@@ -1,0 +1,260 @@
+name: Autofix stale bank scrapers
+
+# When the daily scrape fails, debug each stale bank with Claude Code.
+# A fix that passes scraper/autofix_verify.py becomes a pull request.
+# Anything else (bot wall, no new rate, unclear cause) becomes an issue.
+# Nothing here pushes to main: a human merges the PR.
+#
+# Secrets:
+#   ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN  (one of them; see README)
+#   DATA_REPO_TOKEN                               (already used by scrape.yml)
+#
+# To try a bank again after its issue: close the issue, then run this
+# workflow by hand with that bank's slug.
+
+on:
+  workflow_run:
+    workflows: ["Scrape TT Buy rates"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      banks:
+        description: "Comma-separated slugs to debug (default: every stale bank)"
+        required: false
+        default: ""
+
+concurrency:
+  group: autofix
+  cancel-in-progress: false
+
+jobs:
+  triage:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    outputs:
+      banks: ${{ steps.pick.outputs.banks }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check out data repo
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/ttbuy-dashboard-data
+          token: ${{ secrets.DATA_REPO_TOKEN }}
+          path: data
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install scraper dependencies
+        run: pip install -r scraper/requirements.txt
+
+      - name: Find stale banks
+        if: inputs.banks == ''
+        env:
+          STALE_SLUGS_PATH: stale.json
+        # check_stale exits 1 when a bank is stale. Here that is the input, not a failure.
+        run: python3 -m scraper.check_stale || true
+
+      - name: Pick banks without an open autofix PR or issue
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_BANKS: ${{ inputs.banks }}
+        run: |
+          if [ -n "$INPUT_BANKS" ]; then
+            slugs=$(echo "$INPUT_BANKS" | tr ',' '\n' | tr -d ' ' | grep -v '^$' || true)
+          else
+            slugs=$(python3 -c 'import json; print("\n".join(json.load(open("stale.json"))))')
+          fi
+
+          open_titles=$(gh issue list --state open --label autofix --limit 200 --json title --jq '.[].title' || true)
+          picked=()
+          for slug in $slugs; do
+            prs=$(gh pr list --state open --head "autofix/$slug" --json number --jq length)
+            if [ "$prs" != "0" ]; then
+              echo "Skip $slug: an autofix PR is open."
+            elif echo "$open_titles" | grep -qF "[autofix:$slug]"; then
+              echo "Skip $slug: an autofix issue is open."
+            else
+              picked+=("$slug")
+            fi
+          done
+
+          banks=$(python3 - "${picked[@]}" <<'EOF'
+          import json, sys
+          from scraper.banks import REGISTRY
+          rows = [
+              {"slug": s, "name": REGISTRY[s].name, "url": REGISTRY[s].live_url}
+              for s in sys.argv[1:] if s in REGISTRY
+          ]
+          print(json.dumps(rows))
+          EOF
+          )
+          echo "Banks to debug: $banks"
+          echo "banks=$banks" >> "$GITHUB_OUTPUT"
+
+  fix:
+    needs: triage
+    if: needs.triage.outputs.banks != '[]' && needs.triage.outputs.banks != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: read
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        bank: ${{ fromJSON(needs.triage.outputs.banks) }}
+    env:
+      SLUG: ${{ matrix.bank.slug }}
+      BANK_NAME: ${{ matrix.bank.name }}
+      LIVE_URL: ${{ matrix.bank.url }}
+    steps:
+      # No saved credentials: the agent step must not be able to push.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check out data repo
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/ttbuy-dashboard-data
+          token: ${{ secrets.DATA_REPO_TOKEN }}
+          path: data
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install scraper dependencies
+        run: pip install -r scraper/requirements.txt
+
+      - name: Install Playwright browser
+        run: playwright install --with-deps chromium
+
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code
+
+      - name: Collect the failed scrape's log lines for this bank
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          mkdir -p .autofix
+          if [ -z "$RUN_ID" ]; then
+            RUN_ID=$(gh run list --workflow scrape.yml --limit 1 --json databaseId --jq '.[0].databaseId')
+          fi
+          echo "Scrape run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > .autofix/scrape-log.txt
+          gh run view "$RUN_ID" --log \
+            | grep -iF -e "$BANK_NAME" -e "$SLUG" -e "Traceback" \
+            | cut -c1-400 | tail -n 80 >> .autofix/scrape-log.txt || true
+
+      - name: Let Claude debug and fix
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          # Use whichever credential is set.
+          [ -n "$ANTHROPIC_API_KEY" ] || unset ANTHROPIC_API_KEY
+          [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] || unset CLAUDE_CODE_OAUTH_TOKEN
+
+          python3 - <<'EOF'
+          import os
+          text = open(".github/autofix/prompt.md").read()
+          for key in ("SLUG", "BANK_NAME", "LIVE_URL"):
+              text = text.replace(f"__{key}__", os.environ[key])
+          open(".autofix/prompt.md", "w").write(text)
+          EOF
+
+          # dontAsk: any tool not listed here is refused.
+          claude -p "$(cat .autofix/prompt.md)" \
+            --model claude-opus-5-5 \
+            --permission-mode dontAsk \
+            --max-budget-usd 5 \
+            --allowedTools "Read" "Edit" "Write" "Glob" "Grep" \
+              "Bash(python3 *)" "Bash(curl *)" "Bash(file *)" "Bash(zcat *)" "Bash(gunzip *)" \
+              "Bash(head *)" "Bash(tail *)" "Bash(grep *)" "Bash(ls *)" "Bash(wc *)" \
+              "Bash(git diff *)" "Bash(git status *)" \
+            | tee .autofix/transcript.txt || true
+
+      - name: Read the agent's verdict
+        id: verdict
+        run: |
+          status=$(head -n 1 .autofix/report.md 2>/dev/null | sed -n 's/^STATUS: *\([A-Z_]*\).*/\1/p')
+          if [ -z "$status" ]; then
+            status=UNKNOWN
+            { echo "STATUS: UNKNOWN"; echo; echo "The agent wrote no report. Last lines of its output:";
+              echo '```'; tail -n 40 .autofix/transcript.txt 2>/dev/null; echo '```'; } > .autofix/report.md
+          fi
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          echo "Agent verdict for $SLUG: $status"
+
+      # No AI from here on.
+      - name: Verify the fix
+        id: verify
+        if: steps.verdict.outputs.status == 'FIXED'
+        run: |
+          set -o pipefail
+          python3 -m scraper.autofix_verify "$SLUG" | tee .autofix/verify.txt
+
+      - name: Open a pull request
+        if: steps.verdict.outputs.status == 'FIXED' && steps.verify.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "ttbuy-autofix"
+          git config user.email "actions@users.noreply.github.com"
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          branch="autofix/$SLUG"
+          git switch -c "$branch"
+          git add -- "scraper/banks/$SLUG.py" scraper/tests/expected.json "scraper/tests/fixtures/$SLUG"*.gz
+          git commit -m "Fix the $BANK_NAME scraper" -m "Found and fixed by the autofix workflow. See the PR for the diagnosis."
+          git push --force origin "$branch"
+
+          { cat .autofix/report.md; echo; echo "## Checks (scraper/autofix_verify.py)"; echo '```';
+            cat .autofix/verify.txt; echo '```'; echo;
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; } > .autofix/pr.md
+          gh label create autofix --color FBCA04 --description "Opened by the autofix workflow" --force
+          gh pr create --base main --head "$branch" --label autofix \
+            --title "[autofix:$SLUG] Fix the $BANK_NAME scraper" --body-file .autofix/pr.md
+
+      - name: Open an issue for a human
+        if: steps.verdict.outputs.status != 'FIXED' || steps.verify.outcome != 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATUS: ${{ steps.verdict.outputs.status }}
+        run: |
+          { cat .autofix/report.md; echo;
+            if [ -f .autofix/verify.txt ]; then
+              echo "## The agent's fix failed verification"; echo '```'; cat .autofix/verify.txt; echo '```'; echo;
+              echo "The diff is in the run's artifact."
+            fi
+            echo; echo "Close this issue to let the agent try this bank again.";
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; } > .autofix/issue.md
+          gh label create autofix --color FBCA04 --description "Opened by the autofix workflow" --force
+          gh issue create --label autofix \
+            --title "[autofix:$SLUG] $BANK_NAME scraper needs a human ($STATUS)" --body-file .autofix/issue.md
+
+      - name: Save the agent's work
+        if: always()
+        run: git diff > .autofix/diff.patch || true
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: autofix-${{ matrix.bank.slug }}
+          path: .autofix/
+          retention-days: 14

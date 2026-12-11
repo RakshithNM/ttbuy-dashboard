@@ -45,7 +45,8 @@ def load_dates(slug):
 
 
 def find_stale(today):
-    """Return a list of messages, one per stale bank/currency pair."""
+    """Return a list of (slug, message) pairs, one per stale bank/currency pair.
+    The slug is None for the "scraper may be down" message."""
     requested = [slug.strip().lower() for slug in os.environ.get("BANKS", "").split(",") if slug.strip()]
     plugins = [REGISTRY[slug] for slug in requested or list(REGISTRY) if slug in REGISTRY]
     dates = {plugin.slug: load_dates(plugin.slug) for plugin in plugins}
@@ -63,14 +64,15 @@ def find_stale(today):
     if banks:
         last_publishing_day = max((day for day in publishing_days if day <= today), default=None)
         if not last_publishing_day or (today - last_publishing_day).days > MAX_QUIET_DAYS:
-            messages.append(
+            messages.append((
+                None,
                 f"No day since {last_publishing_day} has a rate from at least half of the banks; "
-                "the scraper may be down."
-            )
+                "the scraper may be down.",
+            ))
 
     for plugin in plugins:
         if not dates[plugin.slug]:
-            messages.append(f"{plugin.name}: no data")
+            messages.append((plugin.slug, f"{plugin.name}: no data"))
             continue
 
         for currency, days in sorted(dates[plugin.slug].items()):
@@ -81,7 +83,9 @@ def find_stale(today):
                 missed = (today - newest).days
             if missed > STALE_DAYS:
                 unit = "publishing days" if plugin.category == "bank" else "days"
-                messages.append(f"{plugin.name} {currency}: newest rate is {newest}, {missed} {unit} missed")
+                messages.append(
+                    (plugin.slug, f"{plugin.name} {currency}: newest rate is {newest}, {missed} {unit} missed")
+                )
     return messages
 
 
@@ -99,8 +103,16 @@ def find_missing_holidays(today):
 
 def main():
     today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
-    messages = find_stale(today)
+    stale = find_stale(today)
+    messages = [message for _, message in stale]
     holiday_message = find_missing_holidays(today)
+
+    # The autofix workflow reads this list to pick the banks to debug.
+    slugs_path = os.environ.get("STALE_SLUGS_PATH")
+    if slugs_path:
+        with open(slugs_path, "w") as f:
+            json.dump(sorted({slug for slug, _ in stale if slug}), f)
+
     if not messages:
         print(f"No bank has missed more than {STALE_DAYS} publishing days.")
     if not messages and not holiday_message:
