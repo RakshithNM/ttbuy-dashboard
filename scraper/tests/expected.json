@@ -344,15 +344,15 @@
   "remitly": {
     "EUR": {
       "Rate_Date": null,
-      "TT_Buy": "106.74"
+      "TT_Buy": "101.14"
     },
     "GBP": {
       "Rate_Date": null,
-      "TT_Buy": "127.24"
+      "TT_Buy": "120.99"
     },
     "USD": {
       "Rate_Date": null,
-      "TT_Buy": "95.06"
+      "TT_Buy": "92.93"
     }
   },
   "sbi": {
