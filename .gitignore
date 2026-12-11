@@ -13,3 +13,6 @@ site/public/data/*
 
 # Local Wrangler/Miniflare dev state
 .wrangler/
+
+# Autofix agent working files (report, notes)
+.autofix/

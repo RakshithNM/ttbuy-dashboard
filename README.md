@@ -142,6 +142,9 @@ The scraper runs automatically every day at 11 AM IST (with a 16:00 IST retry). 
   data repo into `site/public/data/` (secrets: `DATA_REPO_TOKEN` and
   `CF_DEPLOY_HOOK` in GitHub, `DATA_REPO_TOKEN` in the Cloudflare build
   variables).
+- `.github/workflows/autofix-scraper.yml` — after a failed scrape, debugs
+  each stale bank with Claude Code and opens a PR or an issue (see
+  [Autofix for stale banks](#autofix-for-stale-banks)).
 - `.github/workflows/scrape-fees.yml` — monthly cron (1st of the month) that
   re-scrapes fee schedules. Separate from the daily rate cron since fee
   schedules barely ever change, unlike rates.
@@ -209,6 +212,33 @@ check the printed rates against the bank's page before committing:
 ```bash
 .venv/bin/python3 -m scraper.tests.save_fixtures sbi
 ```
+
+## Autofix for stale banks
+
+When the daily scrape fails, `.github/workflows/autofix-scraper.yml` runs
+Claude Code once for each stale bank. The instructions are in
+`.github/autofix/prompt.md`. The agent finds the cause and sorts it into one
+of four results: FIXED, BLOCKED (bot wall), NOT_PUBLISHED or UNKNOWN.
+
+- **FIXED**: `scraper/autofix_verify.py` checks the change without AI. It
+  checks that only the bank's files changed, that the tests pass, and that
+  the live page parses to rates close to the bank's history. Then the workflow
+  opens a PR on `autofix/<slug>`. You review and merge it.
+- **Anything else**: the workflow opens an issue titled `[autofix:<slug>]`.
+  The agent skips that bank while the issue is open.
+
+The agent cannot push: the checkout keeps no credentials, and its tools are
+limited to reading, editing, Python and curl. It never tries to get past bot
+protection. Each run has a $5 cost limit.
+
+Setup: add one of these repository secrets:
+
+- `ANTHROPIC_API_KEY`: use a dedicated key with a low spend limit.
+- `CLAUDE_CODE_OAUTH_TOKEN`: from `claude setup-token`.
+
+The workflow does not run the PR's checks, because a PR opened with
+`GITHUB_TOKEN` does not start other workflows. The verify step runs the same
+parser tests.
 
 ## Running the fee scraper
 
