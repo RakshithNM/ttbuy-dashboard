@@ -148,6 +148,7 @@ const SHORT_NAMES: Record<string, string> = {
 // `since` is the first day the scrape failed (YYYY-MM-DD).
 export const DISCONTINUED_BANKS: Record<string, { since: string }> = {
   "City Union Bank": { since: "2026-11-17" },
+  "Karur Vysya Bank": { since: "2026-12-09" },
 };
 
 export function shortName(bank: string): string {

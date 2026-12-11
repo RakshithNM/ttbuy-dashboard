@@ -34,7 +34,6 @@ REGISTRY = {
     idbi.PLUGIN.slug: idbi.PLUGIN,
     hsbc.PLUGIN.slug: hsbc.PLUGIN,
     jkbank.PLUGIN.slug: jkbank.PLUGIN,
-    kvb.PLUGIN.slug: kvb.PLUGIN,
     ujjivan.PLUGIN.slug: ujjivan.PLUGIN,
     idfcfirst.PLUGIN.slug: idfcfirst.PLUGIN,
     dbs.PLUGIN.slug: dbs.PLUGIN,
@@ -52,4 +51,5 @@ REGISTRY = {
 # next to their historical rates.
 RETIRED = {
     cityunion.PLUGIN.slug: cityunion.PLUGIN,  # blocked since 2026-11-17
+    kvb.PLUGIN.slug: kvb.PLUGIN,  # blocked since 2026-12-09
 }

@@ -6,6 +6,9 @@ import pdfplumber
 from ..core import TARGET_CURRENCIES, normalize_date
 from .base import BankPlugin
 
+# Not in the scheduled BANKS list since 2026-12-09: kvb.bank.in now answers
+# with an Imperva bot check (HTTP 403) instead of the PDF. Run it by hand with
+# BANKS=kvb if the bank lifts the block.
 KVB_URL = "https://kvb.bank.in/manager/fx-card-rate/pdf/fx_card_rates.pdf"
 
 

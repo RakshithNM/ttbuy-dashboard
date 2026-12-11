@@ -9,7 +9,7 @@ if [ ! -d data/.git ]; then
   echo "note: data/ is not a clone of the data repo; starting with no history." >&2
 fi
 
-BANKS="${BANKS:-axis,iob,bob,canara,icici,sbi,hdfc,kotak,idbi,bandhan,hsbc,jkbank,kvb,citibank,ujjivan,dcb,idfcfirst,dbs,pnb,rbl,unionbank,skydo,remitly}"
+BANKS="${BANKS:-axis,iob,bob,canara,icici,sbi,hdfc,kotak,idbi,bandhan,hsbc,jkbank,citibank,ujjivan,dcb,idfcfirst,dbs,pnb,rbl,unionbank,skydo,remitly}"
 
 BANKS="$BANKS" \
 MAX_SNAPSHOTS=0 \
