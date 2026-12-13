@@ -62,7 +62,11 @@ jobs:
         env:
           STALE_SLUGS_PATH: stale.json
         # check_stale exits 1 when a bank is stale. Here that is the input, not a failure.
-        run: python3 -m scraper.check_stale || true
+        # Use the scheduled BANKS list, so retired banks (kvb, cityunion) are not debugged.
+        run: |
+          export BANKS=$(sed -n 's/^ *BANKS: *//p' .github/workflows/scrape.yml)
+          echo "BANKS=$BANKS"
+          python3 -m scraper.check_stale || true
 
       - name: Pick banks without an open autofix PR or issue
         id: pick
@@ -141,6 +145,12 @@ jobs:
 
       - name: Install scraper dependencies
         run: pip install -r scraper/requirements.txt
+
+      # The runner image ships a packages.microsoft.com apt source. When that
+      # repo answers 403, apt-get update fails and so does --with-deps.
+      # Playwright needs only Ubuntu packages, so drop the Microsoft source.
+      - name: Remove the Microsoft apt source
+        run: sudo grep -rl packages.microsoft.com /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null | xargs -r sudo rm -f
 
       - name: Install Playwright browser
         run: playwright install --with-deps chromium
