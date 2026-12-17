@@ -148,7 +148,6 @@ const SHORT_NAMES: Record<string, string> = {
 // rates stay in the data; the bank search shows a note when it matches one.
 // `since` is the first day the scrape failed (YYYY-MM-DD).
 export const DISCONTINUED_BANKS: Record<string, { since: string }> = {
-  "City Union Bank": { since: "2026-11-17" },
   "Karur Vysya Bank": { since: "2026-12-09" },
   "IDFC FIRST Bank": { since: "2026-12-15" },
 };
