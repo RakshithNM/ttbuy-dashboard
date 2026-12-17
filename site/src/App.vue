@@ -1409,7 +1409,7 @@ const stableBank = computed<StableBankResult | null>(() => {
       </button>
     </div>
     <p v-for="d in discontinuedMatches" :key="d.name" class="discontinued-note" role="note">
-      {{ d.name }} has blocked automated access to its rate page since {{ formatNoteDate(d.since) }}, so we no longer track it.<template v-if="d.lastDate"> Its last rate here is from {{ formatNoteDate(d.lastDate) }}.</template>
+      {{ d.name }} has blocked automated access to its rate page since {{ formatNoteDate(d.since) }}, so we have paused it. We check it again once a week.<template v-if="d.lastDate"> Its last rate here is from {{ formatNoteDate(d.lastDate) }}.</template>
     </p>
     <p v-if="bankQuery && searchedSeries.length === 0 && discontinuedMatches.length === 0" class="no-results">No banks match "{{ bankQuery }}".</p>
 

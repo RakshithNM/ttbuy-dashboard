@@ -81,7 +81,7 @@ export function lastRunTime(): string | null {
  * and for "waiting" banks (the section header covers those).
  */
 export function staleReason(bank: string): string | null {
-  if (DISCONTINUED_BANKS[bank]) return "No longer checked";
+  if (DISCONTINUED_BANKS[bank]) return "Paused: checked weekly";
   const c = bankCheck(bank);
   if (!c) return null;
   if (c.result === "error") {
@@ -94,7 +94,7 @@ export function staleReason(bank: string): string | null {
 
 /** Longer status for the About page's "Last check" column. */
 export function checkSummary(bank: string): { text: string; tone: "ok" | "warn" | "muted" } {
-  if (DISCONTINUED_BANKS[bank]) return { text: "No longer checked", tone: "muted" };
+  if (DISCONTINUED_BANKS[bank]) return { text: "Paused: checked weekly", tone: "muted" };
   const c = bankCheck(bank);
   if (!c) return { text: "—", tone: "muted" };
   const when = fmtCheckedAt(c.checkedAt);

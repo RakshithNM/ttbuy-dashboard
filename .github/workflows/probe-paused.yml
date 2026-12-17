@@ -1,0 +1,56 @@
+name: Probe paused banks
+
+# Paused banks (in the scraper REGISTRY but not in scrape.yml's BANKS) blocked
+# our scraper. Once a week, try each one again. If one answers, open an issue
+# so the owner can add it back to BANKS. Nothing is written to the data repo.
+on:
+  schedule:
+    - cron: "0 6 * * 1"  # Monday 11:30 IST
+  workflow_dispatch: {}
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install scraper dependencies
+        run: pip install -r scraper/requirements.txt
+
+      # Same reason as in scrape.yml: a 403 from this source breaks apt-get.
+      - name: Remove the Microsoft apt source
+        run: sudo grep -rl packages.microsoft.com /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null | xargs -r sudo rm -f
+
+      - name: Install Playwright browser (IDFC FIRST needs a headless render)
+        run: playwright install --with-deps chromium
+
+      - name: Probe paused banks
+        env:
+          RECOVERED_PATH: recovered.txt
+        run: python3 -m scraper.probe_paused
+
+      - name: Open an issue for each bank that answers again
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for slug in $(tr ',' ' ' < recovered.txt); do
+            title="Paused bank answers again: $slug"
+            if gh issue list --state open --search "\"$title\" in:title" --json title -q '.[].title' | grep -qxF "$title"; then
+              echo "Issue already open: $title"
+              continue
+            fi
+            gh issue create --title "$title" --body "The weekly probe read a TT Buy rate from \`$slug\`'s live page ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID).
+
+          To resume it:
+          1. Add \`$slug\` back to BANKS in \`.github/workflows/scrape.yml\` and \`scrape.sh\`.
+          2. Move it from \`RETIRED\` to \`REGISTRY\` in \`scraper/fees/__init__.py\`.
+          3. Remove it from \`DISCONTINUED_BANKS\` in \`site/src/bankPalette.ts\`.
+          4. Update its row in the README bank table."
+          done

@@ -62,7 +62,7 @@ jobs:
         env:
           STALE_SLUGS_PATH: stale.json
         # check_stale exits 1 when a bank is stale. Here that is the input, not a failure.
-        # Use the scheduled BANKS list, so retired banks (kvb, cityunion) are not debugged.
+        # Use the scheduled BANKS list, so paused banks (cityunion, kvb, idfcfirst) are not debugged.
         run: |
           export BANKS=$(sed -n 's/^ *BANKS: *//p' .github/workflows/scrape.yml)
           echo "BANKS=$BANKS"
