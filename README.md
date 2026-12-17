@@ -184,7 +184,7 @@ missing (useful after adding a new currency, or if a run got interrupted or
 hit a Wayback API outage partway through):
 
 ```bash
-BANKS=axis,iob,bob,canara,icici,sbi,hdfc,kotak,idbi,bandhan,hsbc,jkbank,citibank,ujjivan,dcb,idfcfirst,dbs,pnb,rbl,unionbank \
+BANKS=axis,iob,bob,canara,icici,sbi,hdfc,kotak,idbi,bandhan,hsbc,jkbank,citibank,ujjivan,dcb,dbs,pnb,rbl,unionbank \
   INCLUDE_LIVE=0 .venv/bin/python3 -m scraper.main
 .venv/bin/python3 -m scraper.export_json
 cp data/rates.json site/public/data/rates.json
@@ -282,13 +282,14 @@ name and logo, and do not present your copy as this site.
 | SBI, HDFC Bank, Jammu & Kashmir Bank, Citibank, Punjab National Bank, Union Bank of India | Scraped — stable daily PDF, parsed with pdfplumber |
 | Ujjivan Small Finance Bank | Scraped — PDF filename rotates behind an opaque hash; a stable landing page (`/forex-rates`) always links to the current one, so this is a two-step fetch (`kind="pdf_discover"`) |
 | RBL Bank | Scraped — `/fxadmin_getfx` endpoint returns the current PDF filename; a second fetch retrieves the PDF from the CDN. `kind="pdf_discover"` |
-| Kotak Mahindra Bank, DCB Bank, IDFC FIRST Bank, DBS Bank India | Scraped — rates load via client-side JS, rendered with Playwright. No Wayback backfill (archived HTML wouldn't contain the rendered data), so history only starts accumulating from whenever the daily cron first ran. |
+| Kotak Mahindra Bank, DCB Bank, DBS Bank India | Scraped — rates load via client-side JS, rendered with Playwright. No Wayback backfill (archived HTML wouldn't contain the rendered data), so history only starts accumulating from whenever the daily cron first ran. |
 | Skydo, Remitly (platforms, not banks) | Scraped — plain HTML (`category="platform"`). Skydo's rate comes from the page's `__NEXT_DATA__` JSON; Remitly's is the "as low as" effective rate on each corridor page (USD, GBP, EUR; no AED corridor). The sender pays the platform fee, so nothing is deducted from the credited amount. No Wayback backfill; history starts 2026-08-01. |
 | Central Bank of India, Bank of Maharashtra | Rate is on a PDF whose URL/filename changes daily behind an opaque token or dated path, with no stable landing page found linking to it during research — needs a human to click through the site and find the current link |
 | Karnataka Bank | PDF-only; the landing page also has a hidden decoy HTML table with fake data — do not scrape that table if this gets implemented |
 | Federal Bank, Indian Bank, Dhanlaxmi Bank, Tamilnad Mercantile Bank | PDF-only or no accessible rate page found |
 | City Union Bank | No longer scraped. Since 2026-11-17 the site times out on connections from GitHub Actions runners (it still loads from an Indian home connection). History up to 2026-11-20 stays on the site; the search shows a note. The fees scrape skips it too and carries over its last fee entry (`RETIRED` in `scraper/fees/__init__.py`). The plugin stays in `scraper/banks/cityunion.py` for manual runs. |
 | Karur Vysya Bank | No longer scraped. Since 2026-12-09 kvb.bank.in answers with an Imperva bot check (HTTP 403) instead of the rate PDF. History up to 2026-12-08 stays on the site; the search shows a note. The fees scrape skips it too and carries over its last fee entry (`RETIRED` in `scraper/fees/__init__.py`). The plugin stays in `scraper/banks/kvb.py` for manual runs. |
+| IDFC FIRST Bank | Paused. Since 2026-12-15 IDFC's firewall (Akamai) refuses the request that loads the rate table, so the rendered page has an empty table. History up to 2026-12-14 stays on the site; the search shows a note. The fees scrape skips it too and carries over its last fee entry (`RETIRED` in `scraper/fees/__init__.py`). The plugin stays in `scraper/banks/idfcfirst.py` for manual runs. |
 | South Indian Bank, Bank of India, Equitas Small Finance Bank, ESAF Small Finance Bank | Blocked by Cloudflare/Akamai bot-challenge on plain HTTP GET |
 | IndusInd Bank | JS/AJAX-rendered; the widget doesn't appear to expose a public rate without a booking flow |
 | AU Small Finance Bank | JS-rendered widget returns "Authentication failed" without a browser session/token we don't have |

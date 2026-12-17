@@ -5,6 +5,10 @@ from bs4 import BeautifulSoup
 from ..core import TARGET_CURRENCIES, normalize_date
 from .base import BankPlugin
 
+# Not in the scheduled BANKS list since 2026-12-15: IDFC's Akamai firewall
+# refuses the request that loads the rate table, so the page renders empty.
+# The weekly probe_paused workflow checks it again. Run it by hand with
+# BANKS=idfcfirst if the bank lifts the block.
 IDFCFIRST_URL = "https://www.idfcfirst.bank.in/forex-rates.html"
 
 
