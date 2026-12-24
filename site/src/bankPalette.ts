@@ -150,6 +150,7 @@ const SHORT_NAMES: Record<string, string> = {
 export const DISCONTINUED_BANKS: Record<string, { since: string }> = {
   "Karur Vysya Bank": { since: "2026-12-09" },
   "IDFC FIRST Bank": { since: "2026-12-15" },
+  "City Union Bank": { since: "2026-12-19" },
 };
 
 export function shortName(bank: string): string {

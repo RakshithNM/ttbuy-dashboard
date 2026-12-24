@@ -39,7 +39,6 @@ REGISTRY = {
     citibank.PLUGIN.slug: citibank.PLUGIN,
     icici.PLUGIN.slug: icici.PLUGIN,
     bandhan.PLUGIN.slug: bandhan.PLUGIN,
-    cityunion.PLUGIN.slug: cityunion.PLUGIN,
     dcb.PLUGIN.slug: dcb.PLUGIN,
     pnb.PLUGIN.slug: pnb.PLUGIN,
     rbl.PLUGIN.slug: rbl.PLUGIN,
@@ -52,4 +51,5 @@ REGISTRY = {
 RETIRED = {
     kvb.PLUGIN.slug: kvb.PLUGIN,  # blocked since 2026-12-09
     idfcfirst.PLUGIN.slug: idfcfirst.PLUGIN,  # blocked since 2026-12-15
+    cityunion.PLUGIN.slug: cityunion.PLUGIN,  # blocked since 2026-12-19
 }

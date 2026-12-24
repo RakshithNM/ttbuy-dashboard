@@ -17,7 +17,7 @@ class PausedSlugsTest(unittest.TestCase):
     def test_real_workflow_pauses_the_blocked_banks(self):
         with open(SCRAPE_WORKFLOW, encoding="utf-8") as f:
             paused = paused_slugs(f.read())
-        self.assertEqual(paused, ["idfcfirst", "kvb"])
+        self.assertEqual(paused, ["cityunion", "idfcfirst", "kvb"])
 
     def test_missing_banks_line_raises(self):
         with self.assertRaises(ValueError):
