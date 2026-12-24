@@ -48,6 +48,8 @@ jobs:
             fi
             gh issue create --title "$title" --body "The weekly probe read a TT Buy rate from \`$slug\`'s live page ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID).
 
+          One good probe does not prove that the block is gone. City Union Bank answered once on 2026-12-17, was resumed, and timed out again from 2026-12-19. Before you resume a bank, run the \"Probe paused banks\" workflow by hand on a few different days and check that it answers each time.
+
           To resume it:
           1. Add \`$slug\` back to BANKS in \`.github/workflows/scrape.yml\` and \`scrape.sh\`.
           2. Move it from \`RETIRED\` to \`REGISTRY\` in \`scraper/fees/__init__.py\`.
