@@ -5,6 +5,9 @@ from bs4 import BeautifulSoup
 from ..core import TARGET_CURRENCIES, normalize_date
 from .base import BankPlugin
 
+# Not in the scheduled BANKS list since 2026-12-25: AWS WAF answers GitHub
+# Actions runners with a bot challenge (HTTP 202, empty body). The weekly
+# probe_paused workflow checks it again.
 CANARA_URL = "https://www.canarabank.bank.in/pages/forex-card-rates"
 
 

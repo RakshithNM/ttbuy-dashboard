@@ -5,6 +5,10 @@ from bs4 import BeautifulSoup
 from ..core import TARGET_CURRENCIES, normalize_date
 from .base import BankPlugin
 
+# Not in the scheduled BANKS list since 2026-12-29: the site refuses or drops
+# connections from GitHub Actions runners. The weekly probe_paused workflow
+# checks it again. Run it by hand with BANKS=axis from a network the bank
+# accepts.
 AXIS_URL = "https://application.axis.bank.in/webforms/corporatecardrate/index.aspx"
 
 

@@ -9,6 +9,11 @@ from .base import BankPlugin
 # Stable homepage download link for "Daily Foreign Exchange Rates" — the
 # server-side fid token always resolves to today's card rate PDF, so the URL
 # itself doesn't need to change.
+#
+# Not in the scheduled BANKS list since 2026-12-26: the site times out on
+# connections from GitHub Actions runners. The weekly probe_paused workflow
+# checks it again. Run it by hand with BANKS=pnb from a network the bank
+# accepts.
 PNB_URL = "https://pnb.bank.in/downloadprocess.aspx?fid=A+rrvZeJc+PIaxfEqVTIQQ=="
 
 

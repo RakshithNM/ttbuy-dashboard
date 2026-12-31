@@ -28,7 +28,7 @@ jobs:
       - name: Remove the Microsoft apt source
         run: sudo grep -rl packages.microsoft.com /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null | xargs -r sudo rm -f
 
-      - name: Install Playwright browser (IDFC FIRST needs a headless render)
+      - name: Install Playwright browser (IDFC FIRST, DCB need a headless render)
         run: playwright install --with-deps chromium
 
       - name: Probe paused banks
@@ -52,7 +52,7 @@ jobs:
 
           To resume it:
           1. Add \`$slug\` back to BANKS in \`.github/workflows/scrape.yml\` and \`scrape.sh\`.
-          2. Move it from \`RETIRED\` to \`REGISTRY\` in \`scraper/fees/__init__.py\`.
+          2. If it is in \`RETIRED\` in \`scraper/fees/__init__.py\`, move it to \`REGISTRY\`.
           3. Remove it from \`DISCONTINUED_BANKS\` in \`site/src/bankPalette.ts\`.
           4. Update its row in the README bank table."
           done
