@@ -152,6 +152,10 @@ export const DISCONTINUED_BANKS: Record<string, { since: string }> = {
   "IDFC FIRST Bank": { since: "2026-12-15" },
   "City Union Bank": { since: "2026-12-19" },
   "Jammu & Kashmir Bank": { since: "2026-12-23" },
+  "Canara Bank": { since: "2026-12-25" },
+  "Punjab National Bank": { since: "2026-12-26" },
+  "DCB Bank": { since: "2026-12-28" },
+  "Axis Bank": { since: "2026-12-29" },
 };
 
 export function shortName(bank: string): string {

@@ -5,6 +5,10 @@ from bs4 import BeautifulSoup
 from ..core import TARGET_CURRENCIES, normalize_date
 from .base import BankPlugin
 
+# Not in the scheduled BANKS list since 2026-12-28: DCB's firewall answers the
+# request that loads the rate table with a 403 "Web Page Blocked!", so the page
+# renders without a table. A headless browser on a home connection gets the
+# same 403. The weekly probe_paused workflow checks it again.
 DCB_URL = "https://www.dcb.bank.in/rates/forex-rates"
 
 
