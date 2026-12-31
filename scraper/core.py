@@ -101,6 +101,11 @@ def fetch_rendered_html(url, timeout_ms=30000, settle_ms=4000):
     never lets the network go idle, which made "networkidle" time out even
     though the page had long finished rendering. A fixed settle delay after
     "load" is used instead to give client-side JS time to populate the table.
+
+    Raises requests.HTTPError when the page ends on an HTTP error, so a
+    firewall's block page is reported as such and not as a page without rates.
+    The last page load counts: a bot check can answer 403 first and then load
+    the real page.
     """
     from playwright.sync_api import sync_playwright
 
@@ -108,11 +113,25 @@ def fetch_rendered_html(url, timeout_ms=30000, settle_ms=4000):
         browser = p.chromium.launch()
         try:
             page = browser.new_page(user_agent=DEFAULT_HEADERS["User-Agent"])
+            page_statuses = []
+
+            def record_status(response):
+                request = response.request
+                if request.is_navigation_request() and request.frame == page.main_frame:
+                    page_statuses.append(response.status)
+
+            page.on("response", record_status)
             page.goto(url, wait_until="load", timeout=timeout_ms)
             page.wait_for_timeout(settle_ms)
             html = page.content()
+            title = page.title()
         finally:
             browser.close()
+
+    status = page_statuses[-1] if page_statuses else None
+    print(f"Rendered {url}: HTTP {status}, title {title!r}, {len(html)} characters")
+    if status is not None and status >= 400:
+        raise requests.HTTPError(f"HTTP {status} page {title!r} from {url}")
     return html
 
 
