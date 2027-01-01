@@ -5,6 +5,9 @@ from bs4 import BeautifulSoup
 from ..core import normalize_date
 from .base import BankPlugin
 
+# Not in the scheduled BANKS list since 2026-12-30: Cloudflare answers GitHub
+# Actions runners with a block page (HTTP 403). The weekly probe_paused
+# workflow checks it again.
 DBS_URL = "https://www.dbs.bank.in/in/treasures/rates-online/foreign-currency-foreign-exchange.page"
 
 # DBS's combined table keys rows by full currency name, not ISO code.

@@ -156,6 +156,7 @@ export const DISCONTINUED_BANKS: Record<string, { since: string }> = {
   "Punjab National Bank": { since: "2026-12-26" },
   "DCB Bank": { since: "2026-12-28" },
   "Axis Bank": { since: "2026-12-29" },
+  "DBS Bank India": { since: "2026-12-30" },
 };
 
 export function shortName(bank: string): string {
