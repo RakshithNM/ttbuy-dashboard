@@ -184,7 +184,7 @@ missing (useful after adding a new currency, or if a run got interrupted or
 hit a Wayback API outage partway through):
 
 ```bash
-BANKS=iob,bob,icici,sbi,hdfc,kotak,idbi,bandhan,hsbc,citibank,ujjivan,dbs,rbl,unionbank \
+BANKS=iob,bob,icici,sbi,hdfc,kotak,idbi,bandhan,hsbc,citibank,ujjivan,rbl,unionbank \
   INCLUDE_LIVE=0 .venv/bin/python3 -m scraper.main
 .venv/bin/python3 -m scraper.export_json
 cp data/rates.json site/public/data/rates.json
@@ -274,7 +274,7 @@ name and logo, and do not present your copy as this site.
 
 ## Banks
 
-14 banks and 2 remittance platforms scraped:
+13 banks and 2 remittance platforms scraped:
 
 | Bank | Status |
 |---|---|
@@ -282,7 +282,7 @@ name and logo, and do not present your copy as this site.
 | SBI, HDFC Bank, Citibank, Union Bank of India | Scraped — stable daily PDF, parsed with pdfplumber |
 | Ujjivan Small Finance Bank | Scraped — PDF filename rotates behind an opaque hash; a stable landing page (`/forex-rates`) always links to the current one, so this is a two-step fetch (`kind="pdf_discover"`) |
 | RBL Bank | Scraped — `/fxadmin_getfx` endpoint returns the current PDF filename; a second fetch retrieves the PDF from the CDN. `kind="pdf_discover"` |
-| Kotak Mahindra Bank, DBS Bank India | Scraped — rates load via client-side JS, rendered with Playwright. No Wayback backfill (archived HTML wouldn't contain the rendered data), so history only starts accumulating from whenever the daily cron first ran. |
+| Kotak Mahindra Bank | Scraped — rates load via client-side JS, rendered with Playwright. No Wayback backfill (archived HTML wouldn't contain the rendered data), so history only starts accumulating from whenever the daily cron first ran. |
 | Skydo, Remitly (platforms, not banks) | Scraped — plain HTML (`category="platform"`). Skydo's rate comes from the page's `__NEXT_DATA__` JSON; Remitly's is the "as low as" effective rate on each corridor page (USD, GBP, EUR; no AED corridor). The sender pays the platform fee, so nothing is deducted from the credited amount. No Wayback backfill; history starts 2026-08-01. |
 | Central Bank of India, Bank of Maharashtra | Rate is on a PDF whose URL/filename changes daily behind an opaque token or dated path, with no stable landing page found linking to it during research — needs a human to click through the site and find the current link |
 | Karnataka Bank | PDF-only; the landing page also has a hidden decoy HTML table with fake data — do not scrape that table if this gets implemented |
@@ -293,6 +293,7 @@ name and logo, and do not present your copy as this site.
 | Punjab National Bank | Paused. Since 2026-12-26 pnb.bank.in times out on connections from GitHub Actions runners (it still loads from an Indian home connection). The newest rate is from 2026-12-24; the history stays on the site and the search shows a note. The fees scrape skips it too (`RETIRED` in `scraper/fees/__init__.py`); its fee PDF is on the same host and timed out in the December 2026 run. The plugin stays in `scraper/banks/pnb.py` for manual runs. |
 | DCB Bank | Paused. Since 2026-12-28 DCB's firewall refuses the request that loads the rate table (HTTP 403), so the page renders without it. A headless browser on an Indian home connection gets the same 403. The newest rate is from 2026-12-24; the history stays on the site and the search shows a note. Its fee page is not behind that request (it loaded in the December 2026 run), so the fees scrape continues. The plugin stays in `scraper/banks/dcb.py` for manual runs. |
 | Axis Bank | Paused. Since 2026-12-29 application.axis.bank.in is unreachable from GitHub Actions runners (it still loads from an Indian home connection). History up to 2026-12-28 stays on the site; the search shows a note. Its fee PDF is on a different host, so the fees scrape continues. The plugin stays in `scraper/banks/axis.py` for manual runs. |
+| DBS Bank India | Paused. Since 2026-12-30 Cloudflare answers GitHub Actions runners with a block page (HTTP 403) instead of the rate page (it still loads from an Indian home connection). History up to 2026-12-29 stays on the site; the search shows a note. The fees scrape skips it too (`RETIRED` in `scraper/fees/__init__.py`); its fee page got the same 403 in the January 2027 run. The plugin stays in `scraper/banks/dbs.py` for manual runs. |
 | Karur Vysya Bank | No longer scraped. Since 2026-12-09 kvb.bank.in answers with an Imperva bot check (HTTP 403) instead of the rate PDF. History up to 2026-12-08 stays on the site; the search shows a note. The fees scrape skips it too and carries over its last fee entry (`RETIRED` in `scraper/fees/__init__.py`). The plugin stays in `scraper/banks/kvb.py` for manual runs. |
 | IDFC FIRST Bank | Paused. Since 2026-12-15 IDFC's firewall (Akamai) refuses the request that loads the rate table, so the rendered page has an empty table. History up to 2026-12-14 stays on the site; the search shows a note. The fees scrape skips it too and carries over its last fee entry (`RETIRED` in `scraper/fees/__init__.py`). The plugin stays in `scraper/banks/idfcfirst.py` for manual runs. |
 | South Indian Bank, Bank of India, Equitas Small Finance Bank, ESAF Small Finance Bank | Blocked by Cloudflare/Akamai bot-challenge on plain HTTP GET |
